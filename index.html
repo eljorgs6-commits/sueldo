@@ -398,4 +398,28 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (t.classList.contains('din')) t.value = t.value ?
+  if (t.classList.contains('din')) t.value = t.value ? miles(num(t.value)) : '';
+  if (t.id === 'pn') {
+    const n = norm(t.value); if (!n) return;
+    const f = [...S.fijos, ...S.pct, ...S.metas].find(x => norm(x.n) === n);
+    const p = Object.values(S.quincenas).flatMap(x => x.pagos).filter(p => norm(p.n) === n).pop();
+    const de = f ? f.id : p?.de;
+    if (de && [...$('pde').options].some(o => o.value === de)) $('pde').value = de;
+    return;
+  }
+  if (d.mes) { S.mes = num(t.value); return guardar(); }
+  if (!d.k) return;
+  S[d.k][d.i][d.c] = d.c === 'n' ? t.value : d.c === 'fecha' ? (/^\d{4}-\d{2}$/.test(t.value) ? t.value : '') : num(t.value);
+  guardar();
+  if (d.c === 'p') { $('tp').textContent = textoPct(); $('tp').className = totalPct() === 100 ? 's' : 'mal'; }
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.ok) { reg(clave()).items.find(i => i.id === d.ok).ok = t.checked; guardar(); pintar(); }
+  else if (d.monto) { reg(clave()).items.find(i => i.id === d.monto).m = num(t.value); guardar(); luego(); }
+  else if (d.k === 'metas') luego();
+});
+pintar();
+</script>
+</body>
+</html>
