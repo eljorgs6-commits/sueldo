@@ -94,6 +94,8 @@ function textoCalendario() {
   if (calOn('metas')) S.metas.filter(m => m.f && !m.hecha && m.f >= hoyF()).forEach(m =>
     ev.push(...evento(`meta-${m.id}`, m.f, '09:00', m.pago ? `${m.e || '🛡️'} Pagar ${m.n}` : `${m.e || '🎯'} Meta ${m.n}: hoy es la fecha`,
       m.pago ? `Ya lo tienes apartado en Rinde. Cuando lo pagues, toca "Ya lo pagué".\n${app}` : `Revisa en Rinde cuánto llevas de tu meta.\n${app}`, m.cada ? `FREQ=MONTHLY;INTERVAL=${m.cada}` : null, ['-P7D', 'PT0M'])));
+  if (calOn('fijos')) S.prest.filter(p => !p.hecho && p.cobrar && p.cobrar >= hoyF()).forEach(p =>
+    ev.push(...evento(`prest-${p.id}`, p.cobrar, '10:00', p.tipo === 'me' ? `💸 Cobrarle a ${p.quien}${conM(p.m - p.ab)}` : `🧾 Pagarle a ${p.quien}${conM(p.m - p.ab)}`, `En Rinde: Créditos → Plata prestada.\n${app}`, null, ['PT0M'])));
   if (calOn('resp')) { const d = new Date(hoyF() + 'T12:00'); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
     ev.push(...evento('respaldo', fecha(d), '19:00', '💾 Haz tu respaldo de Rinde', `En Rinde: Ajustes → Respaldo → Guardar respaldo.\n${app}`, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU', ['PT0M'])); }
   if (calOn('noche')) ev.push(...evento('noche', hoyF(), '21:00', '📝 ¿Qué gastaste hoy? Anótalo en Rinde', app, 'FREQ=DAILY', ['PT0M']));

@@ -492,3 +492,13 @@ img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;displa
 .emo-elige button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px}
 .emo-elige .muestra{font-size:24px;letter-spacing:2px}
 .previa{background:var(--campo);border-radius:14px;padding:12px 14px;margin:4px 0;font-size:14.5px;line-height:1.45}
+/* Hoja de anotar: ✕ arriba */
+.reg-top{gap:10px;align-items:center}
+.reg-top .redondo{flex:none}
+/* Plata prestada y gastos compartidos */
+.prest-res{margin:4px 0 6px}
+.prest-res>div{background:var(--campo);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+.prest-res b{font-size:20px}
+.prest .acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.compartir{margin:6px 0}
+#cobros .f{gap:6px;margin-top:6px;flex-wrap:wrap}

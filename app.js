@@ -48,6 +48,13 @@ const DEVOLUCION = /devoluci|devolvi|reembols|reverso|reversi|reintegr|cashback|
 function registrar(t, forz = {}) {
   const { m, n } = leerGasto(t, forz), k = actual();
   if (!m) return toast('Escribe cuánto fue. Ejemplo: almuerzo 15 mil');
+  // "Le presté 50 mil a Juan" / "le debo 30 mil a Ana": va a Plata prestada
+  const pl = !forz.c && leerPrestamo(t, forz.m);
+  if (pl) {
+    const p = prestar({ ...pl, cobrar: sumar(hoyF(), 15) });
+    vista = 'hoy'; hoja = null; R = { ...R, n: '', m: '', cat: null }; listo();
+    return toast(p.tipo === 'me' ? `🤝 ${p.quien} te debe ${pesos(p.m)}. Te recuerdo cobrar en 15 días` : `🧾 Le debes ${pesos(p.m)} a ${p.quien}. Te recuerdo pagar en 15 días`);
+  }
   // Una devolución entra como ingreso a Gustos, también si llega por un atajo del banco
   if (!forz.c && DEVOLUCION.test(t)) {
     const { x } = sumarIngreso({ n: n[0].toUpperCase() + n.slice(1), m, f: hoyF(), k, t: 'f_devol', dest: 'gustos' });
@@ -421,7 +428,7 @@ Object.assign(ACC, {
     if (cubrir.falta < 1) cubrir = null;
     listo(); toast(`🎚️ Saqué ${pesos(m)} de ${PARTE[v][0]} para ${PARTE[p][0]}${v === 'ahorro' || v === 'imprev' ? '. Muévelos también en tu cuenta' : ''}`);
   },
-  pago() { registrar($('pago').value, { m: num($('rm')?.value || ''), c: R.cat, mp: R.mp }); },
+  pago() { if (R.div) return pagoCompartido(); registrar($('pago').value, { m: num($('rm')?.value || ''), c: R.cat, mp: R.mp }); },
   sueldo(v) { recibir(v, num($('sueldo').value), $('previo') ? num($('previo').value) : 0); },
   cuenta(v) { const c = cuentaDe(v); if (!c || !confirm(`¿Marcar ${c.n} como pagado por ${pesos(c.m)}?`)) return; pagarCuenta(c); listo(); toast(c.t === 'c' && !c.faltan ? '🎉 ¡Terminaste este crédito!' : '✅ Pago registrado'); },
   credito() {

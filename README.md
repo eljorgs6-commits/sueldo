@@ -23,6 +23,7 @@ JavaScript puro, sin servidor ni librerías. Los datos se guardan solo en el nav
 | `historias.js` | Pestaña Datos: historias, selector Quincena/Mes/Año y exportar a Excel. |
 | `recordatorios.js` | Lista "Para empezar bien", recordatorios para el calendario (.ics), respaldo en archivo, aviso cada 15 días, botón atrás y accesos rápidos de Android, automatizaciones con MacroDroid. |
 | `buzon.js` | Buzón de Siri (opcional): Siri deja gastos en un issue de un repositorio privado del usuario y Rinde los registra al abrirse. La clave queda solo en el celular. |
+| `prestamos.js` | Plata prestada (te deben / le debes, con recordatorio para cobrar) y gastos compartidos (anotar solo tu parte). |
 | `inicio.js` | Va de último: lista de pantallas, la única función `pintar()` y el arranque. |
 | `sw.js` | Guarda los archivos en el celular para que abra sin internet. |
 | `manifest.json`, `icono-*.png` | Ícono y modo app al agregarla a la pantalla de inicio. |

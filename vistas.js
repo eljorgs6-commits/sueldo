@@ -2,7 +2,7 @@ let vista = 'hoy', W = null, cubrir = null, destIng = 'repartir';
 // Lo que vas escribiendo en el cuadro de registro (para no perderlo al cambiar de pestaña)
 // hoja = la ventana que sube desde abajo (registrar o editar). ED = el gasto que estás editando.
 let hoja = null, ED = null, busqueda = '';
-let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro', mp: undefined, tr: false, rep: false, fr: 'mes', dia: '' }, NC = null;
+let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro', mp: undefined, tr: false, rep: false, fr: 'mes', dia: '', div: false, entre: 2, quien: 'yo', nombres: '' }, NC = null;
 
 const EMOJIS = [
   [/soat|seguro/, '🛡️'], [/tecno|revision/, '🔧'], [/impuesto|predial|dian|renta/, '🧾'], [/matricula|semestre|pension/, '🎓'], [/administracion/, '🔑'],
@@ -175,13 +175,14 @@ function vRegistro() {
   const tiles = g ? [...PICKABLE, ...S.cats.map(c => c.id)].map(c => tile('rcat', c, CATS[c][0], ecat(c), CATS[c][1], c === R.cat))
     : Object.entries(FUENTES).map(([id, f]) => tile('rfuente', id, f[0], f[1], f[2] || '#2F8F55', id === R.fuente));
   return `<div class="k g" id="registro">
-    <div class="seg"><button data-a="rtipo" data-v="gasto" aria-pressed="${g}">💸 Gasto</button><button data-a="rtipo" data-v="ingreso" aria-pressed="${!g}">💰 Ingreso</button></div>
+    <div class="f reg-top"><div class="seg" style="flex:1"><button data-a="rtipo" data-v="gasto" aria-pressed="${g}">💸 Gasto</button><button data-a="rtipo" data-v="ingreso" aria-pressed="${!g}">💰 Ingreso</button></div><button class="redondo gris" data-a="cancelarReg" aria-label="Cerrar sin guardar">✕</button></div>
     <div class="f"><input id="${g ? 'pago' : 'ing'}" class="grande" value="${html(R.n)}" placeholder="${g ? '¿En qué fue? Ej: tenis 180 mil' : '¿De dónde vino? Ej: venta 80 mil'}" aria-label="${g ? 'En qué fue' : 'De dónde vino'}">
       <button class="mic" data-a="dictar" aria-label="Dictar con la voz">🎤</button></div>
     <label class="plata"><span>$</span><input id="rm" class="din" inputmode="numeric" placeholder="0" value="${html(R.m)}" aria-label="Valor"></label>
     ${g && R.tr ? '' : `<span class="m">${g ? 'Selecciona una categoría (o la adivino por el nombre)' : '¿De dónde viene esa plata?'}</span>
     <div class="tiles">${tiles.join('')}<button class="tile mas" data-a="nuevaCat" data-v="${R.tipo}"><span class="ico">＋</span><span>Agregar</span></button></div>`}
     ${g ? `${R.tr ? '' : `<span class="m">¿Cómo pagaste?</span><div class="chips">${Object.entries(METODOS).map(([v, [t, e]]) => `<button data-a="rmp" data-v="${v}" aria-pressed="${v === R.mp}">${e} ${t}</button>`).join('')}</div>`}
+    ${R.tr ? '' : vCompartir()}
     <label class="switch"><span><b>↔️ Va para otra cuenta mía</b><br><span class="m">Pasar plata entre tus cuentas no es un gasto</span></span><input type="checkbox" id="rtr" ${R.tr ? 'checked' : ''}></label>
     ${R.tr ? '<button class="p" data-a="transferir">↔️ Guardar movimiento</button>' : '<div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div>'}`
     : `<span class="m">¿A dónde lo mando?</span><div class="chips">${OPS.map(([v, t]) => `<button data-a="inga" data-v="${v}" aria-pressed="${v === destIng}">${t}</button>`).join('')}</div>
@@ -289,6 +290,7 @@ function vHoy() {
   return `${vTengo(t, filas, true)}
   ${vAvisoEmpezar()}
   ${vAvisoRespaldo()}
+  ${vCobrosHoy()}
   ${extraHoy()}
   ${vCubrir()}
   ${sinPerfil}
@@ -370,7 +372,8 @@ function textoSim(c, extra) {
 }
 function vCreditos() {
   const l = creditos();
-  return `<div class="h"><span class="m">💳 Debes en total (estimado)</span><div class="num">${pesos(suma(l, saldo))}</div><span class="m">Cuotas al mes: ${pesos(suma(l.filter(activa), c => c.m))}</span></div>
+  return `<div class="h"><span class="m">💳 Debes en créditos (estimado)</span><div class="num">${pesos(suma(l, saldo))}</div><span class="m">Cuotas al mes: ${pesos(suma(l.filter(activa), c => c.m))}</span></div>
+  ${vPrestamos()}
   ${l.map(c => {
     const v = vence(c), hechas = c.total - c.faltan;
     return `<div class="k"><div class="f"><h2>${emo(c.n, '💳')} ${html(c.n)}</h2>${c.faltan ? `<span class="${v.dias < 0 ? 'mal' : v.dias <= 5 ? 'ojo' : 'info'}" style="border-radius:8px;padding:3px 8px;font-size:14px">${cuando(v.dias)}</span>` : '<b>¡Pagado! 🎉</b>'}</div>

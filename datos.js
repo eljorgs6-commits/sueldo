@@ -15,13 +15,13 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'O
 const CATS = {
   comida: ['Comida', '#6B46B5', '🍽️'], pasajes: ['Pasajes', '#2B6CB0', '🚌'], ocio: ['Ocio', '#E07B1A', '🎉'],
   ropa: ['Ropa', '#C73E3A', '👕'], otros: ['Otros', '#8A6A2F', '📦'], imprevistos: ['Imprevistos', '#B0357A', '🚨'],
-  recibos: ['Recibos', '#E07B1A', '🧾'], creditos: ['Créditos', '#C73E3A', '💳'], ahorro: ['Sacado del ahorro', '#2F8F55', '🐷'], metas: ['Metas cumplidas', '#D9A21B', '🎯']
+  recibos: ['Recibos', '#E07B1A', '🧾'], creditos: ['Créditos', '#C73E3A', '💳'], ahorro: ['Sacado del ahorro', '#2F8F55', '🐷'], metas: ['Metas cumplidas', '#D9A21B', '🎯'], prestado: ['Plata prestada', '#5B6BC0', '🤝']
 };
 // De qué parte de tu plata sale cada categoría
-const PARTE_CAT = { comida: 'comida', pasajes: 'pasajes', ocio: 'gustos', ropa: 'gustos', otros: 'gustos', imprevistos: 'imprev' };
-const DIA = ['comida', 'pasajes', 'ocio', 'ropa', 'otros'], IMPREV = ['imprevistos'];
+const PARTE_CAT = { comida: 'comida', pasajes: 'pasajes', ocio: 'gustos', ropa: 'gustos', otros: 'gustos', imprevistos: 'imprev', prestado: 'gustos' };
+const DIA = ['comida', 'pasajes', 'ocio', 'ropa', 'otros', 'prestado'], IMPREV = ['imprevistos'];
 // Fuentes de ingreso: [nombre, emoji]. Las que tú creas se guardan en S.fuentes.
-const FUENTES = { f_venta: ['Ventas', '🛍️'], f_extra: ['Trabajo extra', '💼'], f_arriendo: ['Arriendo', '🏠'], f_regalo: ['Regalo', '🎁'], f_devol: ['Devolución', '↩️'], f_otro: ['Otro', '💰'] };
+const FUENTES = { f_venta: ['Ventas', '🛍️'], f_extra: ['Trabajo extra', '💼'], f_arriendo: ['Arriendo', '🏠'], f_regalo: ['Regalo', '🎁'], f_devol: ['Devolución', '↩️'], f_cobro: ['Me pagaron', '🤝'], f_otro: ['Otro', '💰'] };
 const BASE = { cats: Object.keys(CATS), fuentes: Object.keys(FUENTES) };
 // Cómo pagaste un gasto
 const METODOS = { efectivo: ['Efectivo', '💵'], debito: ['Débito', '🏦'], credito: ['Crédito', '💳'], billetera: ['Nequi / Daviplata', '📱'] };
@@ -50,7 +50,7 @@ const PALABRAS = {
 };
 
 const CLAVE = 'rinde-v1';
-const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, metas: [], cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], recur: [], trans: [], perfil: { foco: '', fugas: [], registro: '' }, mem: {} });
+const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, metas: [], cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], recur: [], trans: [], prest: [], perfil: { foco: '', fugas: [], registro: '' }, mem: {} });
 const QUIN = /^\d{4}-\d{2}-[12]$/, DIAF = /^\d{4}-\d{2}-\d{2}$/;
 function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
@@ -84,7 +84,10 @@ function limpiar(d) {
     if (x.fin) y.fin = true;
   }
   r.pagos = d.pagos.filter(p => DIAF.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
-    ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}), ...(METODOS[p.mp] ? { mp: p.mp } : {}) }));
+    ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}), ...(METODOS[p.mp] ? { mp: p.mp } : {}), ...(p.pr ? { pr: T(p.pr) } : {}) }));
+  // Plata prestada: tipo me = te deben, yo = le debes; ab = lo que ya se pagó
+  r.prest = (Array.isArray(d.prest) ? d.prest : []).filter(p => p && N(p.m) && DIAF.test(p.f)).map(p => ({ id: T(p.id), quien: T(p.quien).replace(/[<>"&]/g, '').slice(0, 30) || 'Alguien', n: T(p.n).slice(0, 60),
+    m: N(p.m), ab: Math.min(N(p.ab), N(p.m)), f: p.f, tipo: p.tipo === 'yo' ? 'yo' : 'me', ...(DIAF.test(p.cobrar) ? { cobrar: p.cobrar } : {}), ...(DIAF.test(p.hecho) ? { hecho: p.hecho } : {}), ...(p.pid ? { pid: T(p.pid) } : {}) }));
   r.trans = (Array.isArray(d.trans) ? d.trans : []).filter(x => DIAF.test(x.f)).map(x => ({ id: T(x.id), n: T(x.n).slice(0, 60), m: N(x.m), f: x.f }));
   r.recur = (Array.isArray(d.recur) ? d.recur : []).filter(x => DIAF.test(x.ult)).map(x => ({ id: T(x.id), n: T(x.n).slice(0, 60), m: N(x.m), t: fuente(x.t),
     dest: ['repartir', 'ahorro', 'gustos', 'imprev'].includes(x.dest) ? x.dest : 'repartir', d: Math.min(31, Math.max(1, N(x.d))), fr: x.fr === 'quin' ? 'quin' : 'mes', ult: x.ult }));
