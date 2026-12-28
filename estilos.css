@@ -344,3 +344,9 @@ html.bloqueado main,html.bloqueado nav,html.bloqueado #fab,html.bloqueado #hoja,
 @media (max-width:360px){.resumen.cuatro{grid-template-columns:1fr 1fr}}
 .seg.claro{grid-template-columns:repeat(3,1fr)}
 .chips.atras button{text-transform:none}
+/* Arreglos de pantallas angostas (iPhone SE) */
+.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tres b{font-size:clamp(13px,4.2vw,17px);overflow-wrap:anywhere}
+.logros{grid-template-columns:repeat(4,minmax(0,1fr))}
+.logro small{overflow-wrap:anywhere}
+.cal button{min-width:0;overflow:hidden}

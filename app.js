@@ -39,7 +39,9 @@ function leerGasto(t, forz = {}) {
   const texto = conMillones(t), m = forz.m || leerMonto(texto);
   let n = forz.m && !/\d/.test(t) ? String(t).trim() : leerNombre(texto);
   if ((!n || n === 'Pago') && forz.c) n = CATS[forz.c][0];
-  return { m, n: (n || 'Pago').slice(0, 60) };
+  if (n === 'Pago') n = '';
+  n = String(n || '').replace(/[\s\-–:$,.]+$/, '').trim();
+  return { m, n: (n || 'Gasto').slice(0, 60) };
 }
 function registrar(t, forz = {}) {
   const { m, n } = leerGasto(t, forz), k = actual();
@@ -327,7 +329,7 @@ const ACC = {
     document.querySelectorAll('.iconos button').forEach(b => b.hidden = v !== 'Todos' && b.dataset.g !== v);
   },
   crearCat() {
-    const n = NC.n.trim(), g = NC.tipo === 'gasto';
+    const n = NC.n.replace(/[<>"&]/g, '').trim(), g = NC.tipo === 'gasto';
     if (!n) { $('ncn').focus(); return toast('Escribe el nombre de la categoría'); }
     const lista = g ? Object.values(CATS) : Object.values(FUENTES);
     if (lista.some(x => simple(x[0]) === simple(n))) return toast(`Ya tienes una categoría llamada ${n}`);

@@ -54,9 +54,9 @@ function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
   const N = x => Math.max(0, Number(x) || 0), T = x => String(x ?? ''), r = vacio();
   const color = c => /^#[0-9A-Fa-f]{6}$/.test(c) ? c.toLowerCase() : '#7b55c9';
-  r.cats = (Array.isArray(d.cats) ? d.cats : []).filter(c => /^u_\w+$/.test(c?.id)).map(c => ({ id: c.id, n: T(c.n).slice(0, 30) || 'Categoría', e: T(c.e).slice(0, 12) || '🏷️',
+  r.cats = (Array.isArray(d.cats) ? d.cats : []).filter(c => /^u_\w+$/.test(c?.id)).map(c => ({ id: c.id, n: T(c.n).replace(/[<>"&]/g, '').slice(0, 30) || 'Categoría', e: T(c.e).slice(0, 12) || '🏷️',
     col: color(c.col), p: ['comida', 'pasajes', 'gustos', 'imprev'].includes(c.p) ? c.p : 'gustos', ...(c.k ? { k: T(c.k).slice(0, 300) } : {}) }));
-  r.fuentes = (Array.isArray(d.fuentes) ? d.fuentes : []).filter(f => /^f_u\w+$/.test(f?.id)).map(f => ({ id: f.id, n: T(f.n).slice(0, 30) || 'Ingreso', e: T(f.e).slice(0, 12) || '💰', col: color(f.col) }));
+  r.fuentes = (Array.isArray(d.fuentes) ? d.fuentes : []).filter(f => /^f_u\w+$/.test(f?.id)).map(f => ({ id: f.id, n: T(f.n).replace(/[<>"&]/g, '').slice(0, 30) || 'Ingreso', e: T(f.e).slice(0, 12) || '💰', col: color(f.col) }));
   const cat = c => BASE.cats.includes(c) || r.cats.some(x => x.id === c) ? c : 'otros';
   const fuente = f => BASE.fuentes.includes(f) || r.fuentes.some(x => x.id === f) ? f : 'f_otro';
   r.mes = N(d.mes); r.comida = N(d.comida); r.pasajes = N(d.pasajes);

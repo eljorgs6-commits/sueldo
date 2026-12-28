@@ -327,7 +327,9 @@ function celebrar() {
   if (nuevos.length) {
     guardarPref('logros', JSON.stringify(g));
     const l = LOGROS.find(x => x[0] === nuevos[0]);
-    setTimeout(() => { toast(`🏅 ¡Nuevo logro! ${l[1]} ${l[2]}`); confeti([l[1], '🏅', '✨']); }, 600);
+    // Espera a que se vaya el aviso de lo que acabas de hacer, para no taparlo
+    const mostrar = () => { if ($('toast').textContent) return setTimeout(mostrar, 1500); toast(`🏅 ¡Nuevo logro! ${l[1]} ${l[2]}`); confeti([l[1], '🏅', '✨']); };
+    setTimeout(mostrar, 600);
   }
 }
 const NOMBRE_VISTA = { hoy: 'Hoy', calendario: 'Calendario', creditos: 'Créditos', datos: 'Datos', consejos: 'Consejos', todo: 'Todo', ajustes: 'Ajustes', auto: 'Automatizaciones', nueva: 'Nueva categoría' };
