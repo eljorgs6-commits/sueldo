@@ -14,15 +14,15 @@ const oculto = () => leerPref('ocultar', 'no') === 'si';
 
 function vAjustes() {
   const tema = leerPref('tema', 'auto'), [d1, d2] = diasPago(), mem = Object.entries(S.mem);
-  const cu = id => S.cuentas.find(c => c.id === id) || { m: 0, d: '' };
+  const cu = id => S.cuentas.find(c => c.id === id) || { m: 0, d: '', q: 0 };
   const plata = (id, t, v) => `<label class="m">${t}${dinero('aj_' + id, v)}</label>`;
   const dia = (id, t, v) => `<label class="m">${t}<input id="aj_${id}" inputmode="numeric" placeholder="1 a 31" value="${v}"></label>`;
-  const fijo = (id, t) => `<div class="d">${plata(id, t, cu(id).m)}${dia(id + '_d', 'Día de pago', cu(id).d)}</div>`;
+  const fijo = (id, t) => `<div class="fijo"><div class="d">${plata(id, t, cu(id).m)}${dia(id + '_d', 'Día de pago', cu(id).d)}</div>${selPago('aj_' + id + '_q', cu(id).q, `aria-label="Cómo apartar ${NOMBRES[id]}"`)}</div>`;
   const resp = leerPref('respaldo', ''), hace = resp ? Math.round((enFecha(hoyF()) - enFecha(resp)) / 864e5) : null;
   return `<div class="h"><h1>⚙️ Ajustes</h1><span class="m">Todo se guarda solo en este navegador</span></div>
   <div class="k"><h2>🌗 Apariencia</h2><div class="tema">${[['auto', '🌗 Automático'], ['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map(([k, t]) => `<button data-aj="tema" data-v="${k}" aria-pressed="${k === tema}">${t}</button>`).join('')}</div></div>
   <div class="k"><div class="f"><span><b>🙈 Ocultar montos</b><br><span class="m">Tapa los valores en pantalla. Los campos para escribir sí se ven.</span></span><button data-aj="ocultar" aria-pressed="${oculto()}">${oculto() ? 'Mostrar' : 'Ocultar'}</button></div></div>
-  <div class="k g"><h2>💼 Mi plan</h2><p class="m">Los montos van por mes. Al guardar se recalcula esta quincena y se deshace la plata que hayas movido.</p>
+  <div class="k g"><h2>💼 Mi plan</h2><p class="m">Los montos van por mes. En cada pago fijo eliges si lo apartas mitad y mitad o completo en una quincena. Al guardar se recalcula esta quincena y se deshace la plata que hayas movido.</p>
     ${plata('mes', '💵 Lo que gano', S.mes)}
     <div class="d">${dia('p1', '📅 Primer día de pago', d1)}${dia('p2', 'Segundo día de pago', d2)}</div>
     ${fijo('arriendo', '🏠 Arriendo')}${fijo('servicios', '💡 Servicios')}${fijo('otros', '📦 Otros fijos')}
@@ -33,8 +33,10 @@ function vAjustes() {
   <div class="k"><h2>🧠 Lo que aprendí de ti</h2>${mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${emo(CATS[c][0])} ${CATS[c][0]}</span></span><button data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un pago en Datos, la recordaré aquí.</p>'}</div>
   <div class="k g ${hace === null || hace > 15 ? 'ojo' : ''}"><h2>🔒 Respaldo</h2><p>${hace === null ? 'Todavía no has hecho un respaldo.' : hace === 0 ? 'Último respaldo: hoy.' : `Último respaldo: hace ${hace} ${hace === 1 ? 'día' : 'días'}.`} Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
     <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>
+  <div class="k g"><h2>🧪 Modo prueba</h2><p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
+    ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}</div>
   <div class="k g"><h2>🗑️ Empezar de cero</h2><p class="m">Borra tu plan, tus pagos y tus créditos de este navegador. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button></div>
-  <p class="k m">Rinde 4.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m">Rinde 5.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -44,30 +46,64 @@ function guardarPlan() {
   for (const id in NOMBRES) if (v(id) && (v(id + '_d') < 1 || v(id + '_d') > 31)) return toast(`Revisa el día de pago de ${NOMBRES[id]}`);
   abrirGuia();
   Object.assign(W.d, { mes: v('mes'), comida: v('comida'), pasajes: v('pasajes'), modo: $('aj_modo').value, meta: { n: $('aj_meta').value.trim(), total: v('metam') } });
-  for (const id in NOMBRES) W.d[id] = { m: v(id), d: v(id + '_d') };
+  for (const id in NOMBRES) W.d[id] = { m: v(id), d: v(id + '_d'), q: Number($('aj_' + id + '_q').value) || 0 };
   S.dias = dias;
   cerrarGuia(); toast('✅ Plan guardado');
 }
 
+// Modo prueba
+const siguienteQ = () => { const k = mover(actual(), 1); return k.slice(0, 8) + (k.endsWith('1') ? '01' : '16'); };
+function irA(f) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+  HOY = f; cubrir = null; calHoy(); pintar(); scrollTo(0, 0);
+  const d = enFecha(f); toast(`🧪 Ahora es ${NOMBRE_DIA[d.getDay()].toLowerCase()} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()}`);
+}
+function entrarPrueba() {
+  if (!confirm('🧪 Modo prueba\n\nPuedes cambiar la fecha y registrar lo que quieras. NADA se guarda: al salir vuelves a tus datos reales.\n\n¿Entrar?')) return;
+  PRUEBA = true; HOY = hoyF(); vista = 'hoy'; calHoy(); pintar(); scrollTo(0, 0);
+  toast('🧪 Estás en modo prueba. Nada se guarda');
+}
+function salirPrueba() {
+  let d = null;
+  try { d = limpiar(JSON.parse(localStorage.getItem(CLAVE))); } catch {}
+  PRUEBA = false; HOY = null; cubrir = null; S = d || vacio(); W = null; vista = 'hoy'; calHoy();
+  if (!S.mes) abrirGuia();
+  pintar(); scrollTo(0, 0); toast('👋 Volviste a tus datos reales');
+}
+function vPrueba() {
+  const d = enFecha(hoyF());
+  return `<div class="prueba"><div class="f"><span><b>🧪 Modo prueba</b> · nada se guarda<br>Hoy es <b>${NOMBRE_DIA[d.getDay()].toLowerCase()} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()} ${d.getFullYear()}</b></span><button class="chico" data-aj="salirPrueba">Salir</button></div>
+    <div class="botones3"><button data-aj="pdia">+1 día</button><button data-aj="pquin">⏭️ Otra quincena</button><input type="date" data-aj-fecha value="${hoyF()}" aria-label="Elegir fecha"></div></div>`;
+}
+document.addEventListener('change', e => { if (e.target.matches('[data-aj-fecha]')) irA(e.target.value); });
+
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-a="copiar"]')) guardarPref('respaldo', hoyF());
+  if (e.target.closest('[data-a="copiar"]') && !PRUEBA) guardarPref('respaldo', hoyF());
   const b = e.target.closest('[data-aj]'); if (!b) return;
   const { aj, v } = b.dataset;
   if (aj === 'tema') { guardarPref('tema', v); aplicarTema(); pintar(); }
   if (aj === 'ocultar') { guardarPref('ocultar', oculto() ? 'no' : 'si'); pintar(); }
   if (aj === 'plan') guardarPlan();
   if (aj === 'olvidar') { delete S.mem[v]; listo(); }
+  if (aj === 'probar') entrarPrueba();
+  if (aj === 'salirPrueba') salirPrueba();
+  if (aj === 'pdia') irA(sumar(hoyF(), 1));
+  if (aj === 'pquin') irA(siguienteQ());
   if (aj === 'borrar') {
     if (!confirm('¿Borrar todos tus datos de este navegador?') || !confirm('¿Seguro? No se puede deshacer.')) return;
-    S = vacio(); guardar(); guardarPref('respaldo', ''); abrirGuia(); pintar(); scrollTo(0, 0);
+    S = vacio(); guardar(); if (!PRUEBA) guardarPref('respaldo', ''); abrirGuia(); pintar(); scrollTo(0, 0);
   }
 });
 
 VISTAS.ajustes = ['', vAjustes];
 pintar = () => {
+  // Recuerda qué secciones plegables estaban abiertas para no cerrarlas al actualizar
+  const abiertas = [...document.querySelectorAll('details[id][open]')].map(d => d.id);
   let t = pintarColor(W ? vGuia() : VISTAS[vista][1]());
   if (oculto() && !W && vista !== 'ajustes') t = t.replace(/\$\d[\d.]*/g, () => '$•••');
-  $('app').innerHTML = t;
+  $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
+  abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
+  document.body.classList.toggle('en-prueba', PRUEBA);
   $('ojo').textContent = oculto() ? '🙈' : '👁️';
   $('nav').innerHTML = W ? '' : Object.entries(VISTAS).filter(([k]) => k !== 'ajustes').map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
   $('nav').hidden = !!W;

@@ -1,33 +1,21 @@
-let vista = 'hoy', W = null;
-
-// Guarda también lo separado, lo movido y el cierre de cada quincena
-const limpiarBase = limpiar, recalcularBase = recalcular;
-limpiar = d => {
-  const r = limpiarBase(d), n = v => Math.max(0, Number(v) || 0);
-  if (r) for (const k in r.q) {
-    const a = d.q[k], x = r.q[k];
-    if (a.sep) x.sep = { ...a.sep };
-    if (a.mov) x.mov = { comida: n(a.mov.comida), pasajes: n(a.mov.pasajes) };
-    if (a.mas) x.mas = { ahorro: n(a.mas.ahorro), gustos: n(a.mas.gustos) };
-    if (a.fin) x.fin = true;
-  }
-  return r;
-};
-recalcular = () => {
-  recalcularBase();
-  const x = S.q[actual()]; if (!x) return;
-  delete x.mov;
-  if (x.mas) { x.plan.ahorro += x.mas.ahorro; x.plan.dia += x.mas.gustos; }
-};
-try { S = limpiar(JSON.parse(localStorage.getItem(CLAVE))) || S; } catch {}
+let vista = 'hoy', W = null, cubrir = null, destIng = 'repartir';
 
 const EMOJIS = [
   [/arriendo|alquiler/, '🏠'], [/servicio|\bluz\b/, '💡'], [/comida|mercado/, '🍽️'], [/pasaje/, '🚌'], [/gusto|ocio/, '🎉'],
   [/ropa/, '👕'], [/ahorro/, '🐷'], [/imprevisto/, '🚨'], [/telefono|celular|iphone/, '📱'], [/viaje|vacaciones/, '✈️'],
   [/\bmoto\b/, '🏍️'], [/carro/, '🚗'], [/casa|apartamento/, '🏡'], [/estudio|universidad/, '📚'], [/computador|\bpc\b/, '💻'],
-  [/recibo/, '🧾'], [/tarjeta|credito|prestamo/, '💳'], [/anterior/, '⏪'], [/dia a dia/, '🛍️'], [/otros/, '📦']
+  [/recibo/, '🧾'], [/tarjeta|credito|prestamo/, '💳'], [/anterior/, '⏪'], [/dia a dia/, '🛍️'], [/otros/, '📦'],
+  [/venta|vendi/, '🛍️'], [/ingreso|extra|bono|prima/, '💰'], [/regalo/, '🎁']
 ];
 const emo = (n, otro = '💸') => (EMOJIS.find(e => e[0].test(simple(n))) || [0, otro])[1];
+// Cuadrito redondeado con el emoji, como en las apps de bancos
+const ico = (e, tono = '') => `<span class="ico ${tono}" aria-hidden="true">${e}</span>`;
+const fecha2 = f => { const d = enFechaV(f); return `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`; };
+const enFechaV = f => new Date(f + 'T12:00');
+// Cómo se aparta cada recibo o crédito
+const MODOPAGO = [[0, '➗ Mitad en cada quincena'], [1, '1️⃣ Todo en la 1ra quincena (1 al 15)'], [2, '2️⃣ Todo en la 2da quincena (16 a fin de mes)']];
+const selPago = (id, v, extra = '') => `<select id="${id}" ${extra} style="width:100%">${MODOPAGO.map(([k, t]) => `<option value="${k}" ${k === (v || 0) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+const textoModo = c => !c.q ? `Mitad en cada quincena (${pesos(c.m / 2)})` : `Todo en la ${c.q === 1 ? '1ra' : '2da'} quincena`;
 const TONO = { mal: '🔴', ojo: '⚠️', bien: '✅', info: '💡' };
 
 const PASOS = [
@@ -48,10 +36,11 @@ function vGuia() {
   const [c, t, s, tipo] = PASOS[W.i], d = W.d;
   let campo;
   if (tipo === 'm') campo = `<label class="m" for="gm">Valor al mes</label>${dinero('gm', d[c])}`;
-  if (tipo === 'md') campo = `<label class="m" for="gm">Valor al mes</label>${dinero('gm', d[c].m)}<label class="m" for="gd">📅 ¿Qué día se paga? (1 a 31)</label><input id="gd" inputmode="numeric" placeholder="5" value="${d[c].d || ''}">`;
-  if (tipo === 'modo') campo = Object.entries(MODOS).map(([k, m]) => `<button class="op" data-a="modo" data-v="${k}" aria-pressed="${d.modo === k}"><b>${ICONO_MODO[k]} ${m[0]}</b><br>${m[1]}<br><span class="m">De lo que sobra: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</span></button>`).join('');
+  if (tipo === 'md') campo = `<label class="m" for="gm">Valor al mes</label>${dinero('gm', d[c].m)}<label class="m" for="gd">📅 ¿Qué día se paga? (1 a 31)</label><input id="gd" inputmode="numeric" placeholder="5" value="${d[c].d || ''}">
+    <label class="m" for="gq">✂️ ¿Cómo quieres apartarlo?</label>${selPago('gq', d[c].q)}<p class="m">Si lo pagas de una, escoge la quincena del sueldo con el que lo vas a pagar.</p>`;
+  if (tipo === 'modo') campo = Object.entries(MODOS).map(([k, m]) => `<button class="op" data-a="modo" data-v="${k}" aria-pressed="${d.modo === k}">${ico(ICONO_MODO[k])}<span><b>${m[0]}</b><br>${m[1]}<br><span class="m">De lo que sobra: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</span></span></button>`).join('');
   if (tipo === 'meta') campo = `<label class="m" for="gn">Tu meta</label><input id="gn" placeholder="Viaje" value="${html(d.meta.n)}"><label class="m" for="gm">¿Cuánto necesitas?</label>${dinero('gm', d.meta.total)}`;
-  return `<div class="h"><span class="m">Paso ${W.i + 1} de ${PASOS.length}</span><div class="bar"><i style="width:${(W.i + 1) / PASOS.length * 100}%;background:#F7A03C"></i></div></div>
+  return `<div class="h"><span class="m">Paso ${W.i + 1} de ${PASOS.length}</span><div class="bar claro"><i style="width:${(W.i + 1) / PASOS.length * 100}%;background:#F7A03C"></i></div></div>
   <div class="k g"><h1>${t}</h1><p class="m">${s}</p>${campo}<button class="p" data-a="sigue">${W.i === PASOS.length - 1 ? '¡Empezar! 🚀' : 'Siguiente'}</button>
   ${W.i || S.mes ? `<button data-a="atras">${W.i ? 'Atrás' : 'Cancelar'}</button>` : ''}</div>`;
 }
@@ -71,10 +60,10 @@ function queda(k, id) {
   return PARTE[id][1] ? v - gasto(k, PARTE[id][1]) : v;
 }
 
-function listaSeparar(x) {
+function listaSeparar(x, k) {
   const d = dividir(x);
   return [
-    ...S.cuentas.filter(activa).map(c => [c.id, c.n, c.m / 2, `📅 Se paga el ${c.d}. Es la mitad de ${pesos(c.m)}`]),
+    ...S.cuentas.filter(activa).map(c => [c.id, c.n, cuota(c, k), `📅 Se paga el ${c.d}. ${c.q ? 'Aquí va completo' : `Es la mitad de ${pesos(c.m)}`}`]),
     ['comida', 'Comida', d.comida, '🛒 Mercado, almuerzos y domicilios'],
     ['pasajes', 'Pasajes', d.pasajes, '🚕 Para moverte toda la quincena'],
     ['gustos', 'Gustos', d.gustos, '🍿 Salidas, ropa y antojos'],
@@ -82,22 +71,29 @@ function listaSeparar(x) {
     ['imprev', 'Imprevistos', d.imprev, '🩹 Guárdalo aparte, solo para urgencias']
   ].filter(f => Math.round(f[2]));
 }
-const separado = x => x.sep || (x.ok ? { ahorro: true, imprev: true } : {});
+// Lo que ya marcaste queda guardado y bloqueado. Para desmarcarlo hay que tocar ✏️ y confirmar.
 function vSeparar() {
-  const x = quincena(actual()), hay = !!S.q[actual()], l = listaSeparar(x), sep = separado(x);
-  const falta = suma(l.filter(f => !sep[f[0]]), f => f[2]);
-  const filas = l.map(([id, n, m, nota]) => `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}" ${sep[id] ? 'checked' : ''}>` : ''}
-    <span style="flex:1"><b>${emo(n)} ${html(n)}</b><br><span class="m">${html(nota)}</span></span><b style="font-size:19px">${pesos(m)}</b></label>`).join('');
+  const k = actual(), x = quincena(k), hay = !!S.q[k], l = listaSeparar(x, k), sep = separado(x);
+  const falta = suma(l.filter(f => !sep[f[0]]), f => f[2]), listos = l.filter(f => sep[f[0]]).length;
+  const filas = l.map(([id, n, m, nota]) => hay && sep[id]
+    ? `<div class="f it hecho">${ico('✅', 'ok')}<span style="flex:1"><b>${html(n)}</b><br><span class="m">Separado y guardado</span></span><b class="monto">${pesos(m)}</b>
+      <button class="chico" data-a="desmarcar" data-v="${html(id)}" aria-label="Desmarcar ${html(n)}">✏️</button></div>`
+    : `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}">` : ico(emo(n))}
+      <span style="flex:1"><b>${hay ? emo(n) + ' ' : ''}${html(n)}</b><br><span class="m">${html(nota)}</span></span><b class="monto">${pesos(m)}</b></label>`).join('');
   if (hay && !Math.round(falta)) return `<details class="k bien"><summary><b>🎉 Ya separaste todo. ¡Bien hecho!</b></summary>${filas}</details>`;
-  return `<div class="k"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>
+  return `<div class="k"><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : ''}</div>
     <p class="m">${hay ? `Marca cada una cuando la separes. Te falta separar <b>${pesos(falta)}</b>.` : `De ${pesos(S.mes / 2)} que te llegan en la quincena:`}</p>${filas}</div>`;
 }
-document.addEventListener('change', e => {
-  const id = e.target.dataset.sep; if (!id) return;
-  const x = S.q[actual()];
-  x.sep = { ...separado(x), [id]: e.target.checked };
+const marcarSep = (id, v) => {
+  const x = S.q[actual()]; if (!x) return;
+  x.sep = { ...separado(x), [id]: v };
   x.ok = ['ahorro', 'imprev'].every(a => !x.plan[a] || x.sep[a]);
   listo();
+};
+document.addEventListener('change', e => {
+  const id = e.target.dataset.sep; if (!id || !e.target.checked) return;
+  marcarSep(id, true);
+  toast(id === 'ahorro' ? `🐷 Listo, ${pesos(S.q[actual()].plan.ahorro)} ya cuentan en tu ahorro` : '✅ Marcado y guardado');
 });
 
 function porCerrar() {
@@ -112,13 +108,40 @@ function vCierre() {
     <p><b>${sobra > 0 ? `En total te sobraron ${pesos(sobra)}. ¿Qué hacemos con eso?` : sobra < 0 ? `En total te pasaste por ${pesos(-sobra)}. Esta quincena arrancas con eso menos.` : 'Cerraste justo, sin que sobre ni falte.'}</b></p>
     ${sobra > 0 ? '<button class="p" data-a="cerrar" data-v="ahorro">🐷 Mandarlo al ahorro</button><button data-a="cerrar" data-v="gustos">🎉 Sumarlo a mis gustos</button>' : '<button data-a="cerrar" data-v="nada">Entendido</button>'}</div>`;
 }
+// Plata que se puede sacar de una parte en esta quincena
+function libreDe(id) {
+  const k = actual();
+  return Math.max(0, Math.floor(PARTE[id][1] ? queda(k, id) : Math.min(queda(k, id), tengo()[id])));
+}
+// Cuando un pago deja una parte en negativo, pregunta de dónde sacar lo que falta
+function vCubrir() {
+  if (!cubrir || !S.q[actual()]) return '';
+  const { p, falta, n } = cubrir, ops = Object.keys(PARTE).filter(id => id !== p).map(id => [id, libreDe(id)]).filter(o => o[1] >= 1);
+  return `<div class="k g ojo" id="cubrir"><h2>⚠️ En ${PARTE[p][0]} no alcanzaba</h2>
+    <p>Anoté <b>${html(n)}</b>, pero en ${emo(PARTE[p][0])} ${PARTE[p][0]} faltan <b>${pesos(falta)}</b>. ¿De dónde los saco para que cuadre con tu plata real?</p>
+    ${ops.map(([id, v]) => `<button class="op" data-a="cubrir" data-v="${id}">${ico(emo(PARTE[id][0]))}<span><b>Sacar de ${PARTE[id][0]}</b><br><span class="m">Hay ${pesos(v)}${v < falta ? `, cubre solo una parte` : ''}</span></span></button>`).join('')
+    || '<p class="m">No queda plata libre en otras partes esta quincena.</p>'}
+    <button data-a="cubrir" data-v="">Dejarlo en negativo por ahora</button></div>`;
+}
+function vIngresos() {
+  const k = actual(), l = ingresosDe(k), [ah, im] = MODOS[S.modo].slice(2);
+  const OPS = [['repartir', '⚖️ Repartir', `${ah}% ahorro, ${im}% imprevistos y el resto a gustos`], ['ahorro', '🐷 Ahorro', ''], ['gustos', '🎉 Gustos', ''], ['imprev', '🩹 Imprevistos', '']];
+  return `<details class="k" id="dIng"><summary><b>💰 ¿Te entró otra plata?</b>${l.length ? `<span class="pill">${pesos(suma(l, i => i.m))}</span>` : ''}</summary>
+    <div class="g" style="margin-top:12px"><p class="m">Ventas, trabajos extra, regalos o devoluciones. Lo sumo a esta quincena.</p>
+    <input id="ing" placeholder="venta 80 mil" aria-label="Qué te entró y cuánto">
+    <span class="m">¿A dónde va?</span><div class="chips">${OPS.map(([v, t]) => `<button data-a="inga" data-v="${v}" aria-pressed="${v === destIng}">${t}</button>`).join('')}</div>
+    <p class="m" id="ingnota">${OPS.find(o => o[0] === destIng)[2] || 'Todo va a esa parte.'}</p>
+    <button class="p" data-a="ingreso">💰 Registrar ingreso</button>
+    ${l.map(i => `<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1"><b>${html(i.n)}</b><br><span class="m">${fecha2(i.f)} · ${[i.r.ahorro && 'Ahorro', i.r.imprev && 'Imprevistos', i.r.gustos && 'Gustos'].filter(Boolean).join(', ')}</span></span><b class="monto">+${pesos(i.m)}</b><button class="chico" data-a="quitaIngreso" data-v="${html(i.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}
+    ${S.q[k] ? '' : '<p class="m">Todavía no registras el sueldo de esta quincena. El ingreso queda guardado y se suma apenas lo registres.</p>'}</div></details>`;
+}
 function vMover() {
   const k = actual(), op = el => Object.keys(PARTE).map(id => `<option value="${id}" ${id === el ? 'selected' : ''}>${emo(PARTE[id][0])} ${PARTE[id][0]}: ${pesos(queda(k, id))}</option>`).join('');
-  return `<details class="k"><summary><b>🎚️ Mover plata de una parte a otra</b></summary><div class="g" style="margin-top:12px">
+  return `<details class="k" id="dMover"><summary><b>🎚️ Mover plata de una parte a otra</b></summary><div class="g" style="margin-top:12px">
     <p class="m">Solo cambia esta quincena.</p>
     <label class="m">Sacar de<br><select id="mde" style="width:100%">${op('gustos')}</select></label>
     <label class="m">Pasar a<br><select id="ma" style="width:100%">${op('ahorro')}</select></label>
-    <label class="m" for="mm">¿Cuánto?</label>${dinero('mm', 0, '50.000')}<button class="p" data-a="pasar">Mover</button></div></details>`;
+    <label class="m" for="mm">¿Cuánto?</label>${dinero('mm', 0, '50.000')}<button class="p" data-a="pasar">🎚️ Mover</button></div></details>`;
 }
 
 function filasDia(t) {
@@ -128,37 +151,38 @@ function filasDia(t) {
   return [fila('comida', 'para la quincena', '#6B46B5'), fila('pasajes', 'para la quincena', '#3FA7C4'), fila('gustos', 'para ocio, ropa y otros', '#D9A21B')];
 }
 function filasTengo(t) {
-  const ok = S.q[actual()]?.ok, nombres = l => l.map(c => c.n).join(', ');
+  const ok = S.q[actual()] && separado(S.q[actual()]).ahorro, nombres = l => l.map(c => c.n).join(', ');
   return [
     ...filasDia(t),
     ['Quincenas anteriores', 'Lo que sobró o faltó de comida, pasajes y gustos', t.antes, '#2B6CB0'],
     ['Recibos', nombres(S.cuentas.filter(c => c.t === 'r')), t.rec, '#E07B1A'],
     ['Créditos', nombres(creditos().filter(activa)), t.cred, '#C73E3A'],
-    ['Ahorro', !t.hay || ok ? (S.meta.n || 'Para tus metas') : 'Falta apartar lo de esta quincena', t.ahorro, '#2F8F55'],
+    ['Ahorro', !t.hay || ok ? (S.meta.n || 'Para tus metas') : 'Falta marcar lo de esta quincena', t.ahorro, '#2F8F55'],
     ['Imprevistos', 'Para urgencias', t.imprev, '#B0357A']
   ].filter(f => Math.round(f[2]) || f[4]);
 }
 function vTengo(t, filas) {
-  const hoy = new Date(), base = Math.max(1, suma(filas, f => Math.max(0, f[2])));
+  const hoy = enFechaV(hoyF()), base = Math.max(1, suma(filas, f => Math.max(0, f[2])));
   return `<div class="h"><span class="m">${t.hay ? `📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} tienes` : '⏳ Cuando te paguen tendrás'}</span>
     <div class="num">${pesos(t.total)}</div>
     <p class="m">${t.hay ? 'Según el sueldo y los pagos que has registrado' : 'La mitad de lo que ganas al mes'}</p>
     <div class="stack">${filas.map(f => `<i style="width:${Math.max(0, f[2]) / base * 100}%;background:${f[3]}"></i>`).join('')}</div></div>`;
 }
 function vSaldos(filas) {
-  return `<div class="k"><h2>👛 Lo que te queda de cada cosa</h2>${filas.map(f => `<div class="it"><div class="f"><span><b>${emo(f[0])} ${f[0]}</b><br><span class="m">${html(f[1])}</span></span>
-    <b ${f[2] < 0 ? 'style="color:#A3261F"' : ''}>${pesos(f[2])}</b></div>
+  return `<div class="k"><h2>👛 Lo que te queda de cada cosa</h2>${filas.map(f => `<div class="it"><div class="f">${ico(emo(f[0]))}<span style="flex:1"><b>${f[0]}</b><br><span class="m">${html(f[1])}</span></span>
+    <b class="monto" ${f[2] < 0 ? 'style="color:#A3261F"' : ''}>${pesos(f[2])}</b></div>
     ${f[4] ? `<div class="bar"><i style="width:${Math.min(100, Math.max(0, f[2] / f[4] * 100))}%;background:${f[3]}"></i></div>` : ''}</div>`).join('')}</div>`;
 }
 
 function vHoy() {
   const r = resumen(), hay = !!S.q[r.k], c = consejos()[0], prox = !!S.q[mover(r.k, 1)], t = tengo(), filas = filasTengo(t);
   const viene = S.cuentas.filter(activa).map(x => ({ x, v: vence(x) })).filter(o => o.v.dias <= 20).sort((a, b) => a.v.dias - b.v.dias);
-  const ah = Math.max(0, ahorrado()), meta = S.meta, porMes = planear(S.mes / 2).ahorro * 2;
+  const ah = Math.max(0, ahorrado()), meta = S.meta, porMes = planear(S.mes / 2, r.k).ahorro + planear(S.mes / 2, mover(r.k, 1)).ahorro;
   const sueldo = hay && prox ? '' : `<div class="k g"><b>💵 ${hay ? '¿Llegó tu próximo sueldo?' : '¿Ya te pagaron esta quincena?'}</b><label class="m" for="sueldo">¿Cuánto llegó?</label>${dinero('sueldo', S.mes / 2)}
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
   return `${vTengo(t, filas)}
+  ${vCubrir()}
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
@@ -166,8 +190,9 @@ function vHoy() {
   <div class="k g"><label for="pago"><b>🛍️ ¿Qué quieres comprar o qué pagaste?</b></label><input id="pago" placeholder="tenis 180 mil">
     <div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div></div>
   ${t.hay ? vSaldos(filas) : ''}
+  ${vIngresos()}
   ${hay ? vMover() : ''}
-  <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it"><span><b>${emo(x.n, x.t === 'c' ? '💳' : '🧾')} ${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
+  <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
   <div class="k"><div class="f"><h2>${meta.total ? `${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}` : '🐷 Tu ahorro'}</h2><b>${pesos(ah)}</b></div>${meta.total ? `<div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div>
     <span class="m">${ah >= meta.total ? '¡Lo lograste! 🏆' : `Faltan ${pesos(meta.total - ah)}${porMes ? `, unos ${Math.ceil((meta.total - ah) / porMes)} meses a este ritmo` : ''}`}</span>` : '<span class="m">Pon una meta en Ajustes para ver cuánto te falta.</span>'}</div>
   ${hay ? sueldo : ''}`;
@@ -185,6 +210,7 @@ function vCreditos() {
     return `<div class="k"><div class="f"><h2>${emo(c.n, '💳')} ${html(c.n)}</h2>${c.faltan ? `<span class="${v.dias < 0 ? 'mal' : v.dias <= 5 ? 'ojo' : 'info'}" style="border-radius:8px;padding:3px 8px;font-size:14px">${cuando(v.dias)}</span>` : '<b>¡Pagado! 🎉</b>'}</div>
     <div class="bar"><i style="width:${c.total ? hechas / c.total * 100 : 0}%;background:#E07B1A"></i></div><div class="f m"><span>${hechas} de ${c.total} cuotas</span><span>Cuota ${pesos(c.m)}</span></div>
     ${c.faltan ? `<div class="d" style="margin:12px 0"><button class="p" data-a="cuenta" data-v="${html(c.id)}">✅ Ya pagué</button><button data-a="recordar" data-v="${html(c.id)}">🔔 Recordarme</button></div>
+    <label class="m">✂️ Cómo lo apartas${selPago('cq_' + c.id, c.q, `data-cq="${html(c.id)}"`)}</label>
     <label class="m">Si abonas extra al mes: <b>$0</b><input type="range" min="0" max="${Math.max(50000, Math.ceil(c.m / 10000) * 10000)}" step="10000" value="0" data-sim="${html(c.id)}"></label><p>${textoSim(c, 0)}</p>` : ''}
     <button data-a="quitaCredito" data-v="${html(c.id)}">Quitar</button></div>`;
   }).join('')}
@@ -192,13 +218,14 @@ function vCreditos() {
     <label class="m" for="cm">Valor de la cuota</label>${dinero('cm', 0)}
     <div class="d"><label class="m">Cuotas en total<input id="ct" inputmode="numeric" placeholder="12"></label><label class="m">Cuotas que faltan<input id="cf" inputmode="numeric" placeholder="7"></label></div>
     <div class="d"><label class="m">Día de pago<input id="cd" inputmode="numeric" placeholder="15"></label><label class="m">Tasa E.A. % (opcional)<input id="ci" inputmode="decimal" placeholder="25,5"></label></div>
+    <label class="m" for="cq">✂️ ¿Cómo quieres apartar la cuota?</label>${selPago('cq', 0)}
     <button class="p" data-a="credito">Guardar crédito</button><p class="m">La tasa efectiva anual (E.A.) aparece en tu extracto. Los saldos son estimados; el exacto lo tiene tu banco.</p></div>`;
 }
 
 const barras = (l, alto, claro) => { const max = Math.max(1, ...l.map(x => x[1])); return `<div class="col">${l.map(([t, v]) => `<span>${v ? Math.round(v / 1000) + 'k' : ''}<i style="height:${Math.max(4, v / max * alto)}px;background:${v === max ? '#F7A03C' : claro ? '#B79BE8' : '#6B46B5'}"></i>${t}</span>`).join('')}</div>`; };
 function vDatos() {
-  const h = new Date(), k = actual(), a = h.getFullYear(), ant = mover(k, -1), p = quincena(k).plan;
-  const seis = [5, 4, 3, 2, 1, 0].map(i => { const d = new Date(a, h.getMonth() - i, 1), m = fecha(d).slice(0, 7); return [MESES[d.getMonth()], suma(Object.entries(S.q).filter(([j, x]) => j.startsWith(m) && x.ok), ([, x]) => x.plan.ahorro)]; });
+  const h = enFechaV(hoyF()), k = actual(), a = h.getFullYear(), ant = mover(k, -1), p = quincena(k).plan;
+  const seis = [5, 4, 3, 2, 1, 0].map(i => { const d = new Date(a, h.getMonth() - i, 1), m = fecha(d).slice(0, 7); return [MESES[d.getMonth()], suma(Object.entries(S.q).filter(([j, x]) => j.startsWith(m) && separado(x).ahorro), ([, x]) => x.plan.ahorro)]; });
   const partes = [['Día a día', p.dia, '#6B46B5'], ['Recibos', p.rec, '#E07B1A'], ['Créditos', p.cred, '#C73E3A'], ['Ahorro', p.ahorro, '#2F8F55'], ['Imprevistos', p.imprev, '#B0357A']], tot = Math.max(1, suma(partes, x => x[1]));
   const cats = DIA.map(c => [c, gasto(k, [c]), gasto(ant, [c])]).filter(x => x[1] || x[2]), mc = Math.max(1, ...cats.map(x => x[1]));
   const sem = [1, 2, 3, 4, 5, 6, 0].map(n => [['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][n], suma(S.pagos.filter(x => !x.ini && DIA.includes(x.c) && x.f.startsWith(a + '-') && new Date(x.f + 'T12:00').getDay() === n), x => x.m)]);
@@ -223,7 +250,7 @@ function vConsejos() {
   const msj = n === null ? '👋 Registra tu sueldo y empiezo a medir tu control.' : n >= 90 ? '🏆 Excelente. Tú mandas sobre tu plata.' : n >= 70 ? '💪 Vas bien. Con un ajuste pequeño quedas arriba.' : n >= 50 ? '👀 Ojo: todavía estás a tiempo de corregir.' : '🛑 Momento de frenar. Empieza por el primer consejo.';
   return `<div class="h" style="text-align:center"><div class="aro" style="background:conic-gradient(#F7A03C ${v}%,#65459F 0)"><div>${n === null ? '–' : n + '%'}</div></div><p style="margin-top:14px;font-size:18px"><b>${msj}</b></p><span class="m">Mira tu ritmo de gasto, tu ahorro y tus créditos</span></div>
   ${consejos().map(c => `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>`).join('')}
-  <div class="k"><h2>🧠 El dato de hoy</h2>${DATOS[new Date().getDate() % DATOS.length]}</div>
+  <div class="k"><h2>🧠 El dato de hoy</h2>${DATOS[enFechaV(hoyF()).getDate() % DATOS.length]}</div>
   <p class="k m">Son guías generales calculadas con lo que registras, no asesoría financiera profesional.</p>`;
 }
 

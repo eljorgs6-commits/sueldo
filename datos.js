@@ -31,7 +31,8 @@ const PALABRAS = {
 };
 
 const CLAVE = 'rinde-v1';
-const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], mem: {} });
+const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], mem: {} });
+const QUIN = /^\d{4}-\d{2}-[12]$/, DIAF = /^\d{4}-\d{2}-\d{2}$/;
 function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
   const N = x => Math.max(0, Number(x) || 0), T = x => String(x ?? ''), r = vacio();
@@ -39,13 +40,27 @@ function limpiar(d) {
   r.mes = N(d.mes); r.comida = N(d.comida); r.pasajes = N(d.pasajes);
   if (Object.hasOwn(MODOS, d.modo)) r.modo = d.modo;
   r.meta = { n: T(d.meta?.n), total: N(d.meta?.total) };
+  // q: 0 = mitad en cada quincena, 1 = todo en la 1ra, 2 = todo en la 2da
   r.cuentas = d.cuentas.map(c => ({ id: T(c.id), t: c.t === 'c' ? 'c' : 'r', n: T(c.n), m: N(c.m),
-    d: Math.min(31, Math.max(1, N(c.d))), faltan: N(c.faltan), total: N(c.total), tasa: N(c.tasa), pag: { ...c.pag } }));
-  for (const [k, x] of Object.entries(d.q)) if (/^\d{4}-\d{2}-[12]$/.test(k))
-    r.q[k] = { s: N(x.s), ok: !!x.ok, plan: Object.fromEntries(['rec', 'cred', 'ahorro', 'imprev', 'dia'].map(p => [p, N(x.plan?.[p])])) };
-  r.pagos = d.pagos.filter(p => /^\d{4}-\d{2}-\d{2}$/.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
+    d: Math.min(31, Math.max(1, N(c.d))), q: [1, 2].includes(Number(c.q)) ? Number(c.q) : 0,
+    faltan: N(c.faltan), total: N(c.total), tasa: N(c.tasa), pag: { ...c.pag } }));
+  for (const [k, x] of Object.entries(d.q)) if (QUIN.test(k)) {
+    // El plan puede tener números negativos cuando mueves plata, por eso no se usa N()
+    const y = r.q[k] = { s: N(x.s), ok: !!x.ok, plan: Object.fromEntries(['rec', 'cred', 'ahorro', 'imprev', 'dia'].map(p => [p, Number(x.plan?.[p]) || 0])) };
+    if (x.sep) y.sep = Object.fromEntries(Object.entries(x.sep).map(([i, v]) => [T(i), !!v]));
+    if (x.mov) y.mov = { comida: Number(x.mov.comida) || 0, pasajes: Number(x.mov.pasajes) || 0 };
+    if (x.mas) y.mas = { ahorro: N(x.mas.ahorro), gustos: N(x.mas.gustos) };
+    if (x.fin) y.fin = true;
+  }
+  r.pagos = d.pagos.filter(p => DIAF.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
     ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}) }));
+  r.ing = (Array.isArray(d.ing) ? d.ing : []).filter(i => DIAF.test(i.f) && QUIN.test(i.k)).map(i => ({ id: T(i.id), n: T(i.n), m: N(i.m), f: i.f, k: i.k,
+    r: { ahorro: N(i.r?.ahorro), imprev: N(i.r?.imprev), gustos: N(i.r?.gustos) } }));
   for (const [n, c] of Object.entries(d.mem || {})) r.mem[n] = cat(c);
+  if (Array.isArray(d.dias)) {
+    const l = d.dias.map(Number).filter(x => x >= 1 && x <= 31);
+    if (l.length === 2) r.dias = l;
+  }
   return r;
 }
 let S = null;
@@ -56,13 +71,16 @@ function toast(t) {
   $('toast').textContent = t; clearTimeout(reloj);
   reloj = setTimeout(() => $('toast').textContent = '', 5000);
 }
+// Modo prueba: mientras está activo, nada se guarda y la fecha de "hoy" se puede cambiar
+let PRUEBA = false, HOY = null;
 function guardar() {
+  if (PRUEBA) return;
   try { localStorage.setItem(CLAVE, JSON.stringify(S)); }
   catch { toast('Este navegador no me deja guardar'); }
 }
 
 const fecha = d => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
-const hoyF = () => fecha(new Date());
+const hoyF = () => HOY || fecha(new Date());
 const quin = f => f.slice(0, 8) + (Number(f.slice(8)) <= 15 ? 1 : 2);
 const actual = () => quin(hoyF());
 function mover(k, n) {
@@ -73,15 +91,26 @@ const ultimo = mes => { const [a, m] = mes.split('-').map(Number); return new Da
 const activa = c => c.t === 'r' || c.faltan > 0;
 const creditos = () => S.cuentas.filter(c => c.t === 'c');
 
-function planear(s) {
-  const rec = Math.round(suma(S.cuentas.filter(c => c.t === 'r'), c => c.m) / 2);
-  const cred = Math.round(suma(creditos().filter(activa), c => c.m) / 2);
+// Cuánto se aparta de cada recibo o crédito en la quincena k
+const cuota = (c, k) => !activa(c) ? 0 : !c.q ? c.m / 2 : Number(k.slice(-1)) === c.q ? c.m : 0;
+function planear(s, k = actual()) {
+  const rec = Math.round(suma(S.cuentas.filter(c => c.t === 'r'), c => cuota(c, k)));
+  const cred = Math.round(suma(creditos(), c => cuota(c, k)));
   const libre = s - rec - cred, sobra = Math.max(0, libre - (S.comida + S.pasajes) / 2);
   const ahorro = Math.floor(sobra * MODOS[S.modo][2] / 100), imprev = Math.floor(sobra * MODOS[S.modo][3] / 100);
   return { rec, cred, ahorro, imprev, dia: Math.max(0, libre - ahorro - imprev) };
 }
-const quincena = k => S.q[k] || { s: 0, ok: false, plan: planear(S.mes / 2) };
-function recalcular() { const k = actual(); if (S.q[k]) S.q[k].plan = planear(S.q[k].s); }
+const quincena = k => S.q[k] || { s: 0, ok: false, plan: planear(S.mes / 2, k) };
+const ingresosDe = k => S.ing.filter(i => i.k === k);
+// Suma al plan lo que llegó aparte: lo sobrante del cierre y los otros ingresos
+function extras(x, k) {
+  if (x.mas) { x.plan.ahorro += x.mas.ahorro; x.plan.dia += x.mas.gustos; }
+  ingresosDe(k).forEach(i => { x.plan.ahorro += i.r.ahorro; x.plan.imprev += i.r.imprev; x.plan.dia += i.r.gustos; });
+}
+function recalcular() {
+  const k = actual();
+  [k, mover(k, 1)].forEach(j => { const x = S.q[j]; if (!x) return; x.plan = planear(x.s, j); delete x.mov; extras(x, j); });
+}
 const gasto = (k, cats) => suma(S.pagos.filter(p => cats.includes(p.c) && quin(p.f) === k), p => p.m);
 
 function resumen() {
@@ -92,13 +121,13 @@ function resumen() {
     avance: (d - ini + 1) / (fin - ini + 1) * 100 };
 }
 function tengo() {
-  const k = actual(), qs = Object.entries(S.q).filter(([j]) => j <= k).map(e => e[1]);
+  const k = actual(), ks = Object.keys(S.q).filter(j => j <= k), qs = ks.map(j => S.q[j]);
   if (!qs.length) {
-    const p = planear(S.mes / 2), total = S.mes / 2;
+    const p = planear(S.mes / 2, k), total = S.mes / 2;
     return { hay: false, total, dia: p.dia, antes: 0, ahorro: p.ahorro, imprev: p.imprev, cred: p.cred, rec: total - p.dia - p.ahorro - p.imprev - p.cred };
   }
   const entra = c => suma(qs, x => x.plan[c]), sale = l => suma(S.pagos.filter(p => l.includes(p.c)), p => p.m);
-  const total = suma(qs, x => x.s) - suma(S.pagos, p => p.m), todo = entra('dia') - sale(DIA);
+  const total = suma(qs, x => x.s) + suma(S.ing.filter(i => ks.includes(i.k)), i => i.m) - suma(S.pagos, p => p.m), todo = entra('dia') - sale(DIA);
   const dia = S.q[k] ? resumen().disp : 0, ahorro = entra('ahorro') - sale(['ahorro']);
   const imprev = entra('imprev') - sale(['imprevistos']), cred = entra('cred') - sale(['creditos']);
   return { hay: true, total, dia, antes: todo - dia, ahorro, imprev, cred, rec: total - todo - ahorro - imprev - cred };
@@ -131,8 +160,10 @@ function simular(c, extra) {
   return { n, total };
 }
 
-const ahorrado = () => suma(Object.values(S.q).filter(x => x.ok), x => x.plan.ahorro) - suma(S.pagos.filter(p => p.c === 'ahorro'), p => p.m);
-const fondo = () => suma(Object.values(S.q).filter(x => x.ok), x => x.plan.imprev) - suma(S.pagos.filter(p => p.c === 'imprevistos'), p => p.m);
+// Cada parte cuenta apenas la marcas como separada (antes tocaba marcar Ahorro e Imprevistos)
+const separado = x => x.sep || (x.ok ? { ahorro: true, imprev: true } : {});
+const ahorrado = () => suma(Object.values(S.q).filter(x => separado(x).ahorro), x => x.plan.ahorro) - suma(S.pagos.filter(p => p.c === 'ahorro'), p => p.m);
+const fondo = () => suma(Object.values(S.q).filter(x => separado(x).imprev), x => x.plan.imprev) - suma(S.pagos.filter(p => p.c === 'imprevistos'), p => p.m);
 const vencidos = () => creditos().filter(c => activa(c) && vence(c).dias < 0);
 function control(k) {
   const x = S.q[k]; if (!x) return null;
@@ -183,7 +214,10 @@ function consejos() {
   if (fijo > S.mes) add('mal', 'Tus gastos superan tu sueldo', `Te faltan ${pesos(fijo - S.mes)} al mes. Empieza por el gasto más grande que puedas bajar.`);
   if (r.uso > 100) add('mal', 'Se acabó la plata del día a día', `Te pasaste por ${pesos(-r.disp)}. Gasta solo en lo necesario hasta el próximo sueldo.`);
   else if (r.uso > r.avance + 10) add('ojo', 'Vas más rápido que la quincena', `Llevas el ${Math.round(r.uso)}% de la plata y va el ${Math.round(r.avance)}% de los días. Te quedan ${pesos(r.disp)} libres hasta el ${r.fin}.`);
-  if (hay && !r.x.ok) add('ojo', 'Falta apartar tu ahorro', `Pasa ${pesos(r.x.plan.ahorro + r.x.plan.imprev)} a otra cuenta o bolsillo antes de gastarlos.`);
+  if (hay && !r.x.ok) {
+    const sp = separado(r.x), f = (sp.ahorro ? 0 : r.x.plan.ahorro) + (sp.imprev ? 0 : r.x.plan.imprev);
+    add('ojo', sp.ahorro ? 'Falta apartar tus imprevistos' : 'Falta apartar tu ahorro', `Pasa ${pesos(f)} a otra cuenta o bolsillo antes de gastarlos.`);
+  }
   if (hay && r.uso <= r.avance - 10) add('bien', '¡Vas ganando!', `Va el ${Math.round(r.avance)}% de la quincena y solo has usado el ${Math.round(r.uso)}% de la plata.`);
   else if (hay && r.uso <= r.avance + 10) add('bien', 'Vas a buen ritmo', `Has usado el ${Math.round(r.uso)}% de la plata y va el ${Math.round(r.avance)}% de la quincena.`);
   const cuotas = suma(creditos().filter(activa), c => c.m), peso = S.mes ? Math.round(cuotas / S.mes * 100) : 0;

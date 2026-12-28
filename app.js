@@ -4,7 +4,7 @@ const parteDe = c => c === 'comida' || c === 'pasajes' ? c : 'gustos';
 const conMillones = t => String(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)?/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1e6)));
 
 function abrirGuia() {
-  const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0 }; };
+  const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0, q: c?.q || 0 }; };
   W = { i: 0, d: { mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: { ...S.meta }, arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
 }
 function cerrarGuia() {
@@ -30,15 +30,23 @@ function registrar(t) {
   let c;
   if (cu) { pagarCuenta(cu, m); c = cu.t === 'c' ? 'creditos' : 'recibos'; }
   else { c = clasificar(n); S.pagos.push({ id: uid(), n, m, c, f: hoyF() }); }
-  vista = 'hoy'; listo();
-  const p = parteDe(c), q = DIA.includes(c) && S.q[k] ? queda(k, p) : 0;
-  toast(q < 0 ? `⚠️ Anotado, pero te pasaste en ${PARTE[p][0]} por ${pesos(-q)}. Puedes mover plata de otra parte.` : `${emo(CATS[c][0])} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
+  vista = 'hoy';
+  // Si la parte de donde sale el pago queda en negativo, pregunto de dónde sacar lo que falta
+  const p = c === 'imprevistos' ? 'imprev' : parteDe(c), mira = !cu && S.q[k] && (DIA.includes(c) || c === 'imprevistos');
+  const q = mira ? (p === 'imprev' ? tengo().imprev : queda(k, p)) : 0;
+  cubrir = q < 0 ? { p, falta: Math.round(-q), n } : null;
+  listo();
+  if (cubrir) { scrollTo(0, 0); return toast(`⚠️ Anotado. En ${PARTE[p][0]} faltan ${pesos(-q)}: dime de dónde los saco`); }
+  if ($('pago')) $('pago').value = '';
+  toast(`${emo(CATS[c][0])} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
 }
 function recibir(k, s, previo = 0) {
   if (!s) return toast('Escribe cuánto te llegó');
   vista = 'hoy';
   if (S.q[k]?.s === s) { pintar(); return toast('Ese sueldo ya estaba registrado'); }
-  S.q[k] = { s, ok: false, plan: planear(s) };
+  const viejo = S.q[k];
+  S.q[k] = { s, ok: false, plan: planear(s, k), ...(viejo?.mas ? { mas: viejo.mas } : {}) };
+  extras(S.q[k], k);
   if (previo) S.pagos.push({ id: uid(), n: 'Gastos anteriores', m: previo, c: 'otros', f: k.slice(0, 8) + (k.endsWith('1') ? '01' : '16'), ini: true });
   listo(); scrollTo(0, 0);
   toast(k === actual() ? `💵 Registré ${pesos(s)}. Ahora sepáralo` : `💵 ${pesos(s)} quedan para la próxima quincena`);
@@ -49,8 +57,8 @@ function atender() {
   const h = pendiente; if (!h || !S.mes) return;
   pendiente = null;
   if (h[1] === 'pago') return registrar(h[2]);
-  const d = new Date(); d.setDate(d.getDate() + 4);
-  recibir(quin(fecha(d)), leerMonto(h[2]));
+  const d = new Date(hoyF() + 'T12:00'); d.setDate(d.getDate() + 4);
+  recibir(quin(fecha(d)), leerMonto(conMillones(h[2])));
 }
 function leerEnlace() {
   const h = location.hash.match(/^#(pago|sueldo)=([\s\S]+)$/); if (!h) return;
@@ -99,13 +107,9 @@ function puedo() {
   $('resp').innerHTML = `<div class="${tono}" style="border-radius:12px;padding:12px">${S.q[k] ? '' : 'Según tu plan, cuando te paguen: '}${x}</div>`;
 }
 
-function pasar() {
-  const de = $('mde').value, a = $('ma').value, m = num($('mm').value), k = actual(), x = S.q[k];
-  if (!x || !m) return toast('Escribe cuánto quieres mover');
-  if (de === a) return toast('Elige dos partes distintas');
-  const libre = Math.max(0, Math.floor(PARTE[de][1] ? queda(k, de) : Math.min(queda(k, de), tengo()[de])));
-  if (m > libre) return toast(`En ${PARTE[de][0]} solo hay ${pesos(libre)} para mover`);
-  const d = dividir(x);
+// Pasa plata de una parte a otra en la quincena actual
+function moverPlata(de, a, m) {
+  const x = S.q[actual()], d = dividir(x);
   x.mov = { comida: d.comida, pasajes: d.pasajes };
   const cambia = (id, v) => {
     if (id === 'ahorro' || id === 'imprev') return x.plan[id] += v;
@@ -113,7 +117,29 @@ function pasar() {
     if (id !== 'gustos') x.mov[id] += v;
   };
   cambia(de, -m); cambia(a, m);
+}
+function pasar() {
+  const de = $('mde').value, a = $('ma').value, m = num($('mm').value), x = S.q[actual()];
+  if (!x || !m) return toast('Escribe cuánto quieres mover');
+  if (de === a) return toast('Elige dos partes distintas');
+  const libre = libreDe(de);
+  if (m > libre) return toast(`En ${PARTE[de][0]} solo hay ${pesos(libre)} para mover`);
+  moverPlata(de, a, m);
   listo(); toast(`🎚️ Pasaste ${pesos(m)} de ${PARTE[de][0]} a ${PARTE[a][0]}. Muévelos también en tu cuenta`);
+}
+function ingreso() {
+  const t = conMillones($('ing').value), m = leerMonto(t);
+  if (!m) return toast('Escribe qué te entró y cuánto. Ejemplo: venta 80 mil');
+  let n = leerNombre(t).replace(/^(me )?(entr[oó]|lleg[oó]|recib[ií]|ingreso)\s*/i, '');
+  n = n && n !== 'Pago' ? n[0].toUpperCase() + n.slice(1) : 'Otro ingreso';
+  const k = actual(), [pa, pi] = MODOS[S.modo].slice(2), r = { ahorro: 0, imprev: 0, gustos: 0 };
+  if (destIng === 'repartir') { r.ahorro = Math.floor(m * pa / 100); r.imprev = Math.floor(m * pi / 100); r.gustos = m - r.ahorro - r.imprev; }
+  else r[destIng] = m;
+  S.ing.push({ id: uid(), n, m, f: hoyF(), k, r });
+  const x = S.q[k];
+  if (x) { x.plan.ahorro += r.ahorro; x.plan.imprev += r.imprev; x.plan.dia += r.gustos; }
+  listo();
+  toast(x ? `💰 Sumé ${pesos(m)} a esta quincena${r.ahorro ? '. Pasa lo del ahorro a tu cuenta' : ''}` : `💰 Guardé ${pesos(m)}. Se suma cuando registres el sueldo`);
 }
 function cerrar(destino) {
   const k = porCerrar(); if (!k) return;
@@ -139,14 +165,40 @@ const ACC = {
     if (tipo === 'md') {
       const d = num($('gd').value);
       if (m && (d < 1 || d > 31)) return toast('Escribe el día de pago, del 1 al 31');
-      W.d[c] = { m, d };
+      W.d[c] = { m, d, q: Number($('gq').value) || 0 };
     }
     if (tipo === 'meta') W.d.meta = { n: $('gn').value.trim(), total: m };
     if (c === 'mes' && !m) return toast('Escribe cuánto ganas al mes');
     if (++W.i >= PASOS.length) return cerrarGuia();
     pintar(); scrollTo(0, 0);
   },
-  puedo, pasar, cerrar,
+  puedo, pasar, cerrar, ingreso,
+  inga(v) {
+    destIng = v;
+    document.querySelectorAll('[data-a="inga"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+    const [pa, pi] = MODOS[S.modo].slice(2);
+    $('ingnota').textContent = v === 'repartir' ? `${pa}% ahorro, ${pi}% imprevistos y el resto a gustos` : 'Todo va a esa parte.';
+  },
+  quitaIngreso(v) {
+    const i = S.ing.find(i => i.id === v); if (!i || !confirm(`¿Borrar el ingreso "${i.n}" de ${pesos(i.m)}?`)) return;
+    const x = S.q[i.k];
+    if (x) { x.plan.ahorro -= i.r.ahorro; x.plan.imprev -= i.r.imprev; x.plan.dia -= i.r.gustos; }
+    S.ing = S.ing.filter(y => y !== i); listo();
+  },
+  desmarcar(v) {
+    const f = listaSeparar(quincena(actual()), actual()).find(f => f[0] === v); if (!f) return;
+    if (!confirm(`✏️ Ya marcaste "${f[1]}" (${pesos(f[2])}) como separado.\n\n¿Quieres desmarcarlo? Hazlo solo si te equivocaste o si devolviste esa plata.`)) return;
+    marcarSep(v, false); toast('Desmarcado. Vuelve a marcarlo cuando lo separes');
+  },
+  cubrir(v) {
+    if (!cubrir) return;
+    if (!v) { cubrir = null; pintar(); return toast('Listo, queda en negativo. Puedes mover plata cuando quieras'); }
+    const m = Math.min(cubrir.falta, libreDe(v)), p = cubrir.p;
+    if (m < 1) return;
+    moverPlata(v, p, m); cubrir.falta -= m;
+    if (cubrir.falta < 1) cubrir = null;
+    listo(); toast(`🎚️ Saqué ${pesos(m)} de ${PARTE[v][0]} para ${PARTE[p][0]}${v === 'ahorro' || v === 'imprev' ? '. Muévelos también en tu cuenta' : ''}`);
+  },
   pago() { registrar($('pago').value); },
   sueldo(v) { recibir(v, num($('sueldo').value), $('previo') ? num($('previo').value) : 0); },
   cuenta(v) { const c = cuentaDe(v); if (!c || !confirm(`¿Marcar ${c.n} como pagado por ${pesos(c.m)}?`)) return; pagarCuenta(c); listo(); toast(c.t === 'c' && !c.faltan ? '🎉 ¡Terminaste este crédito!' : '✅ Pago registrado'); },
@@ -157,7 +209,7 @@ const ACC = {
     if (!faltan || faltan > total) return toast('Revisa las cuotas: las que faltan no pueden ser más que el total');
     if (d < 1 || d > 31) return toast('Escribe el día de pago, del 1 al 31');
     if (tasa < 0 || tasa > 200) return toast('Revisa la tasa');
-    const c = { id: uid(), t: 'c', n, m, d, total, faltan, tasa, pag: {} };
+    const c = { id: uid(), t: 'c', n, m, d, q: Number($('cq').value) || 0, total, faltan, tasa, pag: {} };
     marcarViejas(c); S.cuentas.push(c); recalcular(); listo(); toast('💳 Crédito guardado');
   },
   recordar(v) { calendario(cuentaDe(v)); },
@@ -185,6 +237,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
   if (e.target.id === 'pago') puedo();
+  else if (e.target.id === 'ing') ingreso();
   else if (W) ACC.sigue();
 });
 document.addEventListener('input', e => {
@@ -201,6 +254,10 @@ document.addEventListener('change', e => {
   if (t.dataset.pago) {
     const p = S.pagos.find(p => p.id === t.dataset.pago);
     p.c = t.value; S.mem[simple(p.n)] = p.c; listo(); toast(`"${p.n}" irá siempre en ${CATS[p.c][0]}`);
+  }
+  if (t.dataset.cq) {
+    const c = cuentaDe(t.dataset.cq); if (!c) return;
+    c.q = Number(t.value) || 0; recalcular(); listo(); toast(`✂️ ${c.n}: ${textoModo(c).toLowerCase()}`);
   }
 });
 window.addEventListener('hashchange', leerEnlace);

@@ -1,14 +1,4 @@
-// Días de pago: se guardan junto con tus datos
-const limpiarSinDias = limpiar;
-limpiar = d => {
-  const r = limpiarSinDias(d);
-  if (r && Array.isArray(d.dias)) {
-    const l = d.dias.map(Number).filter(x => x >= 1 && x <= 31);
-    if (l.length === 2) r.dias = l;
-  }
-  return r;
-};
-try { S = limpiar(JSON.parse(localStorage.getItem(CLAVE))) || S; } catch {}
+// Días de pago: se guardan junto con tus datos (ver limpiar en datos.js)
 const diasPago = () => S.dias || [15, 30];
 
 // Festivos de Colombia
@@ -57,21 +47,23 @@ function proximos(n) {
 
 // Pestaña Calendario
 let mesVer = hoyF().slice(0, 7), diaVer = hoyF();
+const calHoy = () => { mesVer = hoyF().slice(0, 7); diaVer = hoyF(); };
 function vDia() {
   const f = diaVer, h = hoyF(), d = enFecha(f), n = Math.round((d - enFecha(h)) / 864e5), l = [];
-  const fest = festivos(d.getFullYear())[f], cuentas = cuentasMes(f.slice(0, 7)).filter(x => x.f === f), pagos = S.pagos.filter(p => p.f === f && !p.ini);
+  const fest = festivos(d.getFullYear())[f], cuentas = cuentasMes(f.slice(0, 7)).filter(x => x.f === f), pagos = S.pagos.filter(p => p.f === f && !p.ini), ings = S.ing.filter(i => i.f === f);
   if (fest) l.push(`<p>🎊 Festivo: ${fest}</p>`);
   if (esPago(f)) {
     const s = sueldoDe(f);
     l.push(s ? `<p>💵 Sueldo registrado: <b>${pesos(s.s)}</b></p>` : `<p>💵 ${n < 0 ? 'Te debían pagar' : 'Te pagan'} unos <b>${pesos(S.mes / 2)}</b>.</p>`);
     if (!s && n >= 0 && (fest || [0, 6].includes(d.getDay()))) l.push('<p class="m">Cae en fin de semana o festivo: puede llegarte antes o después.</p>');
   }
-  cuentas.forEach(({ c, pagada }) => l.push(`<div class="f it"><span><b>${emo(c.n, c.t === 'c' ? '💳' : '🧾')} ${html(c.n)}</b><br><span class="m">${pagada ? '✅ Ya pagado' : n < 0 ? '🔴 Vencido' : '⏳ Por pagar'}</span></span><b>${pesos(c.m)}</b></div>`));
+  cuentas.forEach(({ c, pagada }) => l.push(`<div class="f it">${ico(emo(c.n, c.t === 'c' ? '💳' : '🧾'), pagada ? 'ok' : n < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(c.n)}</b><br><span class="m">${pagada ? '✅ Ya pagado' : n < 0 ? '🔴 Vencido' : '⏳ Por pagar'}</span></span><b>${pesos(c.m)}</b></div>`));
   if (n >= 0 && cuentas.some(x => !x.pagada) && tengo().hay) {
     const t = tengo(), hayR = cuentas.some(x => !x.pagada && x.c.t === 'r'), hayC = cuentas.some(x => !x.pagada && x.c.t === 'c');
     l.push(`<p class="m">Hoy tienes ${[hayR && `${pesos(Math.max(0, t.rec))} en Recibos`, hayC && `${pesos(Math.max(0, t.cred))} en Créditos`].filter(Boolean).join(' y ')}.</p>`);
   }
-  pagos.forEach(p => l.push(`<div class="f it"><span>${emo(CATS[p.c][0])} ${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
+  ings.forEach(i => l.push(`<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1">${html(i.n)}<br><span class="m">Otro ingreso</span></span><b>+${pesos(i.m)}</b></div>`));
+  pagos.forEach(p => l.push(`<div class="f it">${ico(emo(CATS[p.c][0]))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
   if (!l.length) l.push(`<p class="m">${n > 0 ? 'No tienes nada programado este día. 😌' : 'No anotaste pagos este día.'}</p>`);
   const anotar = n <= 0 && S.q[quin(f)] ? `<div class="g" style="margin-top:10px"><label class="m" for="calp">¿Se te olvidó anotar un pago de este día?</label><input id="calp" placeholder="almuerzo 15 mil"><button data-cal="anotar">Anotar en este día</button></div>` : '';
   return `<div class="k" aria-live="polite"><h2>${NOMBRE_DIA[d.getDay()]} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()}</h2>
@@ -81,6 +73,7 @@ function vCalendario() {
   const [a, m] = mesVer.split('-').map(Number), total = ultimo(mesVer), hueco = (new Date(a, m - 1, 1).getDay() + 6) % 7, fest = festivos(a), h = hoyF();
   const cuentas = cuentasMes(mesVer), dias = Array.from({ length: total }, (_, i) => `${mesVer}-${dd(i + 1)}`), gastos = {};
   S.pagos.filter(p => !p.ini && p.f.startsWith(mesVer)).forEach(p => gastos[p.f] = (gastos[p.f] || 0) + p.m);
+  const extra = suma(S.ing.filter(i => i.f.startsWith(mesVer)), i => i.m);
   const celdas = dias.map((f, i) => {
     const cu = cuentas.filter(x => x.f === f), paga = esPago(f), debe = cu.some(x => !x.pagada);
     const marca = `${paga ? '💵' : ''}${debe ? '🧾' : cu.length ? '✅' : ''}` || (gastos[f] ? corto(gastos[f]) : '&nbsp;');
@@ -89,12 +82,12 @@ function vCalendario() {
   }).join('');
   const [d1, d2] = diasPago();
   return `<div class="h"><div class="f"><button data-cal="mes" data-v="-1" aria-label="Mes anterior">‹</button><b style="font-size:22px">${NOMBRE_MES[m - 1]} ${a}</b><button data-cal="mes" data-v="1" aria-label="Mes siguiente">›</button></div>
-    <div class="tres"><div><span class="m">Te llegan</span><b>${pesos(suma(dias.filter(esPago), f => sueldoDe(f)?.s ?? S.mes / 2))}</b></div><div><span class="m">Pagos fijos</span><b>${pesos(suma(cuentas, x => x.c.m))}</b></div><div><span class="m">Anotaste</span><b>${pesos(suma(Object.values(gastos), v => v))}</b></div></div></div>
+    <div class="tres"><div><span class="m">Te llegan</span><b>${pesos(suma(dias.filter(esPago), f => sueldoDe(f)?.s ?? S.mes / 2) + extra)}</b></div><div><span class="m">Pagos fijos</span><b>${pesos(suma(cuentas, x => x.c.m))}</b></div><div><span class="m">Anotaste</span><b>${pesos(suma(Object.values(gastos), v => v))}</b></div></div></div>
   <div class="k"><div class="cal m">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
     <div class="cal">${'<span></span>'.repeat(hueco)}${celdas}</div>
     <p class="m" style="margin:12px 0 0">💵 Te pagan · 🧾 Debes pagar · ✅ Pagado · 15k: lo que gastaste · En rojo: festivo</p></div>
   ${vDia()}
-  <details class="k"><summary><b>⚙️ Me pagan los días ${d1} y ${d2}</b></summary><div class="d" style="margin:12px 0"><label class="m">Primer pago<input id="cd1" inputmode="numeric" value="${d1}"></label><label class="m">Segundo pago<input id="cd2" inputmode="numeric" value="${d2}"></label></div><button class="p" style="width:100%" data-cal="guardar">Guardar días de pago</button></details>`;
+  <details class="k" id="dDias"><summary><b>⚙️ Me pagan los días ${d1} y ${d2}</b></summary><div class="d" style="margin:12px 0"><label class="m">Primer pago<input id="cd1" inputmode="numeric" value="${d1}"></label><label class="m">Segundo pago<input id="cd2" inputmode="numeric" value="${d2}"></label></div><button class="p" style="width:100%" data-cal="guardar">Guardar días de pago</button></details>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cal]'); if (!b) return;
@@ -132,7 +125,7 @@ function vTodo() {
     ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
-  <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it"><span><b>${x.e} ${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t === 'sueldo' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
+  <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t === 'sueldo' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t === 'sueldo' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
   <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${emo(CATS[x][0])} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
   ${meta.total ? `<div class="k"><div class="f"><h2>${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}</h2><b>${Math.min(100, Math.floor(ah / meta.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div><span class="m">${pesos(ah)} de ${pesos(meta.total)}</span></div>` : ''}`;
 }
