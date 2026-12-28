@@ -52,7 +52,7 @@ function registrar(t, forz = {}) {
     if (forz.c && n !== CATS[forz.c][0] && clasificar(n) !== forz.c) S.mem[simple(n)] = forz.c;
     S.pagos.push({ id: uid(), n, m, c, f: hoyF(), ...(METODOS[forz.mp] ? { mp: forz.mp } : {}) });
   }
-  vista = 'hoy'; R = { ...R, n: '', m: '', cat: null };
+  vista = 'hoy'; hoja = null; R = { ...R, n: '', m: '', cat: null };
   // Si la parte de donde sale el pago queda en negativo, pregunto de dónde sacar lo que falta
   const p = parteDe(c), mira = !cu && S.q[k] && (DIA.includes(c) || IMPREV.includes(c));
   const q = mira ? (p === 'imprev' ? tengo().imprev : queda(k, p)) : 0;
@@ -175,7 +175,7 @@ function ingreso() {
     rep = R.fr === 'mes' ? ` Lo anoto solo cada día ${d}.` : ' Lo anoto solo cada quincena.';
   }
   const { x, r } = sumarIngreso({ n, m, f: hoyF(), k: actual(), t: fu, dest: destIng });
-  R = { ...R, n: '', m: '', rep: false, dia: '' };
+  R = { ...R, n: '', m: '', rep: false, dia: '' }; hoja = null;
   listo();
   toast((x ? `💰 Sumé ${pesos(m)} a esta quincena${r.ahorro ? '. Pasa lo del ahorro a tu cuenta' : ''}.` : `💰 Guardé ${pesos(m)}. Se suma cuando registres el sueldo.`) + rep);
 }
@@ -202,7 +202,7 @@ function transferir() {
   if (!m) return toast('Escribe cuánto pasaste');
   const n = (rm && !/\d/.test(t0) ? t0.trim() : leerNombre(t)).replace(/^Pago$/, '') || 'A otra cuenta mía';
   S.trans.push({ id: uid(), n: n.slice(0, 60), m, f: hoyF() });
-  R = { ...R, n: '', m: '', tr: false };
+  R = { ...R, n: '', m: '', tr: false }; hoja = null;
   listo(); toast(`↔️ Anotado: ${pesos(m)} entre tus cuentas. No cuenta como gasto`);
 }
 function dictar() {
@@ -315,7 +315,7 @@ const ACC = {
   rtipo(v) { R.tipo = v; pintar(); },
   rcat(v) { R.cat = R.cat === v ? null : v; marcarTiles('rcat', R.cat); },
   rfuente(v) { R.fuente = v; marcarTiles('rfuente', v); },
-  nuevaCat(v) { NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
+  nuevaCat(v) { hoja = null; NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
   volverReg() { vista = NC?.de || 'hoy'; NC = null; pintar(); scrollTo(0, 0); },
   ncico(v) { NC.e = v; marcarTiles('ncico', v); $('ncver').querySelector('.ico').textContent = v; },
   nccol(v) { NC.col = v; marcarTiles('nccol', v); $('ncver').style.setProperty('--cc', v); },

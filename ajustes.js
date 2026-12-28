@@ -19,36 +19,49 @@ function vAjustes() {
   const dia = (id, t, v) => `<label class="m">${t}<input id="aj_${id}" inputmode="numeric" placeholder="1 a 31" value="${v}"></label>`;
   const fijo = (id, t) => `<div class="fijo"><div class="d">${plata(id, t, cu(id).m)}${dia(id + '_d', 'Día de pago', cu(id).d)}</div>${selPago('aj_' + id + '_q', cu(id).q, `aria-label="Cómo apartar ${NOMBRES[id]}"`)}</div>`;
   const resp = leerPref('respaldo', ''), hace = resp ? Math.round((enFecha(hoyF()) - enFecha(resp)) / 864e5) : null;
-  return `<div class="h"><h1>⚙️ Ajustes</h1><span class="m">Todo se guarda solo en este navegador</span></div>
-  <div class="k"><h2>🌗 Apariencia</h2><div class="tema">${[['auto', '🌗 Automático'], ['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map(([k, t]) => `<button data-aj="tema" data-v="${k}" aria-pressed="${k === tema}">${t}</button>`).join('')}</div></div>
-  <div class="k"><div class="f"><span><b>🙈 Ocultar montos</b><br><span class="m">Tapa los valores en pantalla. Los campos para escribir sí se ven.</span></span><button data-aj="ocultar" aria-pressed="${oculto()}">${oculto() ? 'Mostrar' : 'Ocultar'}</button></div></div>
-  <div class="k g"><h2>💼 Mi plan</h2><p class="m">Los montos van por mes. En cada pago fijo eliges si lo apartas mitad y mitad o completo en una quincena. Al guardar se recalcula esta quincena y se deshace la plata que hayas movido.</p>
-    ${plata('mes', '💵 Lo que gano', S.mes)}
-    <div class="d">${dia('p1', '📅 Primer día de pago', d1)}${dia('p2', 'Segundo día de pago', d2)}</div>
-    ${fijo('arriendo', '🏠 Arriendo')}${fijo('servicios', '💡 Servicios')}${fijo('otros', '📦 Otros fijos')}
-    <div class="d">${plata('comida', '🍽️ Comida', S.comida)}${plata('pasajes', '🚌 Pasajes', S.pasajes)}</div>
-    <label class="m">🐷 Qué tan fuerte ahorro<br><select id="aj_modo" style="width:100%">${Object.entries(MODOS).map(([k, m]) => `<option value="${k}" ${k === S.modo ? 'selected' : ''}>${m[0]}: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</option>`).join('')}</select></label>
-    <p class="m">🎯 Tus metas de ahorro se manejan en Hoy → Tus metas.</p>
-    <button class="p" data-aj="plan">Guardar mi plan</button><button data-a="guia">Volver a hacer las preguntas</button></div>
-  <div class="k g"><h2>🧾 Otros pagos fijos</h2><p class="m">Gimnasio, Netflix, plan del celular, cuota de algo… Se apartan igual que el arriendo.</p>
-    ${S.cuentas.filter(c => c.t === 'r' && !NOMBRES[c.id]).map(c => `<div class="f it">${ico(emo(c.n, '🧾'))}<span style="flex:1"><b>${html(c.n)}</b><br><span class="m">${pesos(c.m)} al mes · día ${c.d} · ${textoModo(c)}</span></span><button class="chico" data-aj="quitaFijo" data-v="${html(c.id)}" aria-label="Quitar ${html(c.n)}">🗑️</button></div>`).join('')}
-    <div class="fijo"><label class="m">Nombre<input id="fx_n" placeholder="Gimnasio" maxlength="30"></label>
-      <div class="d">${plata('fx_m', 'Valor al mes', 0)}${dia('fx_d', 'Día de pago', '')}</div>${selPago('aj_fx_q', 0, 'aria-label="Cómo apartarlo"')}
-      <button class="p" data-aj="fijo">➕ Agregar pago fijo</button></div></div>
-  <div class="k g"><h2>🔁 Ingresos que se repiten</h2>
-    ${S.recur.map(r => `<div class="f it">${ico((FUENTES[r.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(r.n)}</b><br><span class="m">${pesos(r.m)} · ${r.fr === 'mes' ? `día ${r.d} de cada mes` : `cada quincena (día ${r.d})`}</span></span><button class="chico" data-aj="quitaRec" data-v="${html(r.id)}" aria-label="Quitar ${html(r.n)}">🗑️</button></div>`).join('') || '<p class="m">Para agregar uno: en Hoy toca 💰 Ingreso y activa "Este ingreso se repite".</p>'}</div>
-  <div class="k g"><div class="f">${ico('⚡')}<span style="flex:1"><b>Automatizaciones</b><br><span class="m">Atajos del iPhone, Siri y respaldo en iCloud</span></span></div><button class="p" data-a="ver" data-v="auto">⚡ Ver y configurar</button></div>
-  <div class="k g"><h2>🏷️ Mis categorías</h2><p class="m">Crea las tuyas para gastos y para ingresos. También puedes hacerlo con ＋ Agregar en Hoy.</p>
-    ${S.cats.map(c => `<div class="f it"><span class="ico" style="--cc:${c.col}">${c.e}</span><span style="flex:1"><b>${html(c.n)}</b><br><span class="m">Gasto · sale de ${NOMBRE_PARTE[c.p]}</span></span><button class="chico" data-aj="quitaCat" data-v="${c.id}" aria-label="Borrar ${html(c.n)}">🗑️</button></div>`).join('')}
-    ${S.fuentes.map(f => `<div class="f it"><span class="ico" style="--cc:${f.col}">${f.e}</span><span style="flex:1"><b>${html(f.n)}</b><br><span class="m">Ingreso</span></span><button class="chico" data-aj="quitaFuente" data-v="${f.id}" aria-label="Borrar ${html(f.n)}">🗑️</button></div>`).join('')}
-    <div class="d"><button data-a="nuevaCat" data-v="gasto">💸 Nueva de gasto</button><button data-a="nuevaCat" data-v="ingreso">💰 Nueva de ingreso</button></div></div>
-  <div class="k"><h2>🧠 Lo que aprendí de ti</h2>${mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${ecat(c)} ${CATS[c][0]}</span></span><button data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un pago en Datos, la recordaré aquí.</p>'}</div>
-  <div class="k g ${hace === null || hace > 15 ? 'ojo' : ''}"><h2>🔒 Respaldo</h2><p>${hace === null ? 'Todavía no has hecho un respaldo.' : hace === 0 ? 'Último respaldo: hoy.' : `Último respaldo: hace ${hace} ${hace === 1 ? 'día' : 'días'}.`} Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
-    <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>
-  <div class="k g"><h2>🧪 Modo prueba</h2><p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
-    ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}</div>
-  <div class="k g"><h2>🗑️ Empezar de cero</h2><p class="m">Borra tu plan, tus pagos y tus créditos de este navegador. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button></div>
-  <p class="k m">Rinde 8.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  // Cada opción es una fila como en Configuración del iPhone: cuadrito de color, título y, al tocarla, se despliega
+  const fila = (id, color, e, t, sub, cuerpo) => `<details class="fila" id="aj-${id}"><summary><span class="ico ios" style="background:${color}">${e}</span><span class="t"><b>${t}</b>${sub ? `<span class="m">${sub}</span>` : ''}</span></summary><div class="g cuerpo">${cuerpo}</div></details>`;
+  const enlace = (vista, color, e, t, sub) => `<button class="fila enlace" data-a="ver" data-v="${vista}"><span class="ico ios" style="background:${color}">${e}</span><span class="t"><b>${t}</b>${sub ? `<span class="m">${sub}</span>` : ''}</span><span class="flecha">›</span></button>`;
+  const grupo = (t, filas) => `<p class="grupo-t">${t}</p><div class="k grupo">${filas.join('')}</div>`;
+  const fijos = S.cuentas.filter(c => c.t === 'r' && !NOMBRES[c.id]), pin = !!leerPref('pin', '');
+  return `<div class="h"><h1>Ajustes</h1><span class="m">Todo se guarda solo en este celular</span></div>
+  ${grupo('Tu plata', [
+    fila('plan', '#7b55c9', '💼', 'Mi plan', `${pesos(S.mes)} al mes · ${MODOS[S.modo][0]}`, `<p class="m">Los montos van por mes. En cada pago fijo eliges si lo apartas mitad y mitad o completo en una quincena. Al guardar se recalcula esta quincena y se deshace la plata que hayas movido.</p>
+      ${plata('mes', '💵 Lo que gano', S.mes)}
+      <div class="d">${dia('p1', '📅 Primer día de pago', d1)}${dia('p2', 'Segundo día de pago', d2)}</div>
+      ${fijo('arriendo', '🏠 Arriendo')}${fijo('servicios', '💡 Servicios')}${fijo('otros', '📦 Otros fijos')}
+      <div class="d">${plata('comida', '🍽️ Comida', S.comida)}${plata('pasajes', '🚌 Pasajes', S.pasajes)}</div>
+      <label class="m">🐷 Qué tan fuerte ahorro<br><select id="aj_modo" style="width:100%">${Object.entries(MODOS).map(([k, m]) => `<option value="${k}" ${k === S.modo ? 'selected' : ''}>${m[0]}: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</option>`).join('')}</select></label>
+      <p class="m">🎯 Tus metas de ahorro se manejan en Hoy → Tus metas.</p>
+      <button class="p" data-aj="plan">Guardar mi plan</button><button data-a="guia">Volver a hacer las preguntas</button>`),
+    fila('fijos', '#e07b1a', '🧾', 'Otros pagos fijos', fijos.length ? fijos.map(c => c.n).join(', ') : 'Gimnasio, Netflix, celular…', `
+      ${fijos.map(c => `<div class="f it">${ico(emo(c.n, '🧾'))}<span style="flex:1"><b>${html(c.n)}</b><br><span class="m">${pesos(c.m)} al mes · día ${c.d} · ${textoModo(c)}</span></span><button class="chico" data-aj="quitaFijo" data-v="${html(c.id)}" aria-label="Quitar ${html(c.n)}">🗑️</button></div>`).join('')}
+      <div class="fijo"><label class="m">Nombre<input id="fx_n" placeholder="Gimnasio" maxlength="30"></label>
+        <div class="d">${plata('fx_m', 'Valor al mes', 0)}${dia('fx_d', 'Día de pago', '')}</div>${selPago('aj_fx_q', 0, 'aria-label="Cómo apartarlo"')}
+        <button class="p" data-aj="fijo">➕ Agregar pago fijo</button></div>`),
+    fila('recur', '#2f8f55', '🔁', 'Ingresos que se repiten', S.recur.length ? `${S.recur.length} activo${S.recur.length > 1 ? 's' : ''}` : 'Ninguno todavía', `
+      ${S.recur.map(r => `<div class="f it">${ico((FUENTES[r.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(r.n)}</b><br><span class="m">${pesos(r.m)} · ${r.fr === 'mes' ? `día ${r.d} de cada mes` : `cada quincena (día ${r.d})`}</span></span><button class="chico" data-aj="quitaRec" data-v="${html(r.id)}" aria-label="Quitar ${html(r.n)}">🗑️</button></div>`).join('') || '<p class="m">Para agregar uno: toca ＋, elige 💰 Ingreso y activa "Este ingreso se repite".</p>'}`),
+    fila('cats', '#d9584f', '🏷️', 'Mis categorías', `${S.cats.length + S.fuentes.length} propias`, `<p class="m">Crea las tuyas para gastos y para ingresos. También puedes hacerlo con ＋ Agregar al anotar.</p>
+      ${S.cats.map(c => `<div class="f it"><span class="ico" style="--cc:${c.col}">${c.e}</span><span style="flex:1"><b>${html(c.n)}</b><br><span class="m">Gasto · sale de ${NOMBRE_PARTE[c.p]}</span></span><button class="chico" data-aj="quitaCat" data-v="${c.id}" aria-label="Borrar ${html(c.n)}">🗑️</button></div>`).join('')}
+      ${S.fuentes.map(f => `<div class="f it"><span class="ico" style="--cc:${f.col}">${f.e}</span><span style="flex:1"><b>${html(f.n)}</b><br><span class="m">Ingreso</span></span><button class="chico" data-aj="quitaFuente" data-v="${f.id}" aria-label="Borrar ${html(f.n)}">🗑️</button></div>`).join('')}
+      <div class="d"><button data-a="nuevaCat" data-v="gasto">💸 Nueva de gasto</button><button data-a="nuevaCat" data-v="ingreso">💰 Nueva de ingreso</button></div>`),
+    fila('mem', '#5b6bc0', '🧠', 'Lo que aprendí de ti', `${mem.length} palabra${mem.length === 1 ? '' : 's'}`, mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${ecat(c)} ${CATS[c][0]}</span></span><button class="chico" data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un gasto, la recordaré aquí.</p>')
+  ])}
+  ${grupo('La app', [
+    fila('tema', '#3fa7c4', '🌗', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema], `<div class="tema">${[['auto', '🌗 Automático'], ['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map(([k, t]) => `<button data-aj="tema" data-v="${k}" aria-pressed="${k === tema}">${t}</button>`).join('')}</div>`),
+    `<div class="fila"><span class="ico ios" style="background:#8a6a2f">🙈</span><span class="t"><b>Ocultar montos</b><span class="m">Tapa los valores en pantalla</span></span><label class="switch"><input type="checkbox" data-aj-sw="ocultar" ${oculto() ? 'checked' : ''} aria-label="Ocultar montos"></label></div>`,
+    fila('pin', '#c73e3a', '🔒', 'Bloqueo con PIN', pin ? 'Activado' : 'Desactivado', `<p class="m">Pide un PIN de 4 números al abrir Rinde o al volver después de un minuto. Es para que nadie vea tus montos si toma tu celular.</p>
+      ${pin ? '<div class="d"><button data-a="pinCambiar">Cambiar PIN</button><button class="mal" data-a="pinQuitar">Quitar PIN</button></div>' : '<button class="p" data-a="pinCrear">🔒 Activar PIN</button>'}`),
+    enlace('auto', '#f7a03c', '⚡', 'Automatizaciones', 'Atajos, Siri, recordatorio y respaldo')
+  ])}
+  ${grupo('Tus datos', [
+    fila('resp', hace === null || hace > 15 ? '#b3322b' : '#2f8f55', '💾', 'Respaldo', hace === null ? '⚠️ Nunca has hecho uno' : hace === 0 ? 'Último: hoy' : `Último: hace ${hace} ${hace === 1 ? 'día' : 'días'}`, `<p class="m">Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
+      <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button>`),
+    fila('prueba', '#d9a21b', '🧪', 'Modo prueba', PRUEBA ? 'Activo' : 'Simula otra fecha sin dañar nada', `<p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
+      ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
+    fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
+  ])}
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 9.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -89,6 +102,7 @@ function vPrueba() {
     <div class="botones3"><button data-aj="pdia">+1 día</button><button data-aj="pquin">⏭️ Otra quincena</button><input type="date" data-aj-fecha value="${hoyF()}" aria-label="Elegir fecha"></div></div>`;
 }
 document.addEventListener('change', e => { if (e.target.matches('[data-aj-fecha]')) irA(e.target.value); });
+document.addEventListener('change', e => { if (e.target.dataset.ajSw === 'ocultar') { guardarPref('ocultar', e.target.checked ? 'si' : 'no'); pintar(); } });
 
 document.addEventListener('click', e => {
   if (e.target.closest('[data-a="copiar"]') && !PRUEBA) guardarPref('respaldo', hoyF());

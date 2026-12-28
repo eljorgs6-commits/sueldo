@@ -213,3 +213,99 @@ h1 em{font-style:normal;color:var(--n)}
 .plazo.tarde{background:var(--malf);color:var(--malt)}
 #metas .caja{background:var(--b);border-color:transparent}
 #metas .caja.bien{background:var(--bienf);color:var(--bient)}
+
+/* ===== Rinde 9: encabezado tipo iPhone ===== */
+header{position:sticky;top:0;z-index:12;transition:box-shadow .2s}
+#tit{position:absolute;left:0;right:0;text-align:center;font-weight:700;font-size:17px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;padding-top:inherit;bottom:14px}
+header .logo{transition:opacity .2s}
+header.scroll{box-shadow:0 6px 18px #0003}
+header.scroll #tit{opacity:1;transform:none}
+header.scroll .logo{opacity:0}
+header{position:sticky}
+#cabeza{position:sticky}
+
+/* Aviso arriba, como la isla dinámica */
+#toast{top:calc(10px + env(safe-area-inset-top));bottom:auto;background:#000;border-radius:24px;max-width:420px}
+#toast:not(:empty){padding:13px 18px;border:1px solid #ffffff1f;animation:isla .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes isla{from{transform:scale(.6) translateY(-20px);opacity:0}}
+
+/* ===== Botón ＋ y hoja que sube ===== */
+#fab{position:fixed;right:max(18px,calc(50% - 250px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:13;width:60px;height:60px;min-height:60px;padding:0;border-radius:50%;font-size:32px;font-weight:400;color:#2B1700;background:linear-gradient(135deg,#F7A03C,#E0683A);box-shadow:0 10px 26px #E0683A66}
+#hoja .fondo{position:fixed;inset:0;background:#0008;z-index:30}
+#hoja .panel{position:fixed;left:0;right:0;bottom:0;z-index:31;max-width:560px;margin:auto;max-height:92vh;overflow-y:auto;background:var(--k);border-radius:28px 28px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0005;transition:transform .2s;overscroll-behavior:contain}
+#hoja .panel>.k{box-shadow:none;border:0;width:100%;padding:6px 0 0;margin:0;background:none}
+#hoja .asa{width:44px;height:5px;border-radius:9px;background:var(--l);margin:4px auto 12px;padding:8px 0;background-clip:content-box;cursor:grab}
+#hoja .entra.panel{animation:sube .32s cubic-bezier(.2,.9,.3,1)}
+#hoja .entra.fondo{animation:aparece .25s}
+#hoja .sale.panel{transform:translateY(100%)!important;transition:transform .2s ease-in}
+#hoja .sale.fondo{opacity:0;transition:opacity .2s}
+@keyframes sube{from{transform:translateY(100%)}}
+@keyframes aparece{from{opacity:0}}
+body.con-hoja{overflow:hidden}
+
+/* ===== Ajustes como en el iPhone ===== */
+.grupo-t{width:calc(100% - 32px);max-width:520px;margin:18px auto 6px;padding-left:16px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--s)}
+.k.grupo{padding:0 0 0 14px;overflow:hidden}
+.fila{display:block;border-top:1px solid var(--l)}
+.k.grupo>.fila:first-child{border-top:0}
+.fila>summary,.fila:not(details){display:flex;align-items:center;gap:12px;padding:11px 14px 11px 0;min-height:56px}
+.fila:not(details){width:100%;background:none;color:var(--t);border-radius:0;font-weight:400;text-align:left;border-top:1px solid var(--l)}
+.fila .t{flex:1;display:flex;flex-direction:column;min-width:0}
+.fila .t .m{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico.ios{width:32px;height:32px;border-radius:9px;font-size:17px;color:#fff}
+.fila .cuerpo{padding:4px 14px 16px 0}
+.flecha{font-size:24px;color:var(--s);line-height:1}
+.fila .switch{flex:none}
+
+/* ===== Carita, rachas y logros ===== */
+.aro .carita{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.aro .carita span{font-size:44px}
+.aro .carita small{font-size:16px;margin-top:4px;color:#DCCFF5}
+.racha-hoy{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:calc(100% - 32px);max-width:520px;margin:-4px auto 12px}
+.racha-hoy span{background:var(--ojof);color:var(--ojot);border-radius:99px;padding:6px 12px;font-size:14px}
+.k .tres.rachas>div{background:var(--campo);border:1px solid var(--l)}
+.k .tres.rachas b{font-size:15px}
+.logros{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.logro{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px 4px;border-radius:16px;background:var(--campo);border:1px solid var(--l);opacity:.55}
+.logro span{font-size:28px;filter:grayscale(1)}
+.logro small{font-size:11px;line-height:1.2;color:var(--s)}
+.logro.si{opacity:1;background:var(--ojof);border-color:transparent}
+.logro.si span{filter:none}
+.logro.si small{color:var(--ojot)}
+
+/* ===== Confeti ===== */
+.confeti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.confeti span{position:absolute;top:-40px;left:var(--x);font-size:26px;animation:cae var(--d) var(--dl) cubic-bezier(.3,.7,.6,1) forwards}
+.confeti .papel{width:9px;height:14px;border-radius:2px}
+@keyframes cae{to{transform:translateY(110vh) rotate(var(--r))}}
+
+/* ===== Lista de gastos que se desliza ===== */
+.desliza{position:relative;overflow:hidden;border-top:1px solid var(--l)}
+.desliza .acciones{position:absolute;inset:0 0 0 auto;display:flex;width:132px}
+.desliza .acciones button{flex:1;border-radius:0;min-height:100%;font-size:20px;background:var(--b)}
+.desliza .acciones .rojo{background:var(--rojo);color:#fff}
+.desliza .frente{position:relative;background:var(--k);padding:12px 0;transition:transform .25s;cursor:pointer;touch-action:pan-y}
+.toca{cursor:pointer}
+
+/* ===== Resumen del mes ===== */
+.resumen{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.res{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;background:var(--campo);border:1px solid var(--l)}
+.res .e{font-size:26px}
+.res b{font-size:18px}
+
+/* ===== Candado con PIN ===== */
+html.bloqueado main,html.bloqueado nav,html.bloqueado #fab,html.bloqueado #hoja,html.bloqueado header .botones{visibility:hidden}
+#candado{position:fixed;inset:0;z-index:80;background:radial-gradient(120% 80% at 50% 0%,#6A3FB8,#2E1A57);color:#fff;display:grid;place-items:center}
+.candado{display:flex;flex-direction:column;align-items:center;gap:18px;padding:calc(30px + env(safe-area-inset-top)) 20px 30px}
+.candado .logo{font-size:44px}
+.candado p{font-size:18px;margin:0}
+.candado p.error{color:#FFC9C4}
+.puntos{display:flex;gap:18px;margin-bottom:10px}
+.puntos i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}
+.puntos i.lleno{background:#fff}
+.puntos.tiembla{animation:tiembla .4s}
+@keyframes tiembla{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.teclado{display:grid;grid-template-columns:repeat(3,78px);gap:16px 26px}
+.teclado button{width:78px;height:78px;min-height:78px;border-radius:50%;background:#ffffff26;color:#fff;font-size:30px;font-weight:400;padding:0;border:0}
+.teclado .txt{background:none;font-size:15px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}

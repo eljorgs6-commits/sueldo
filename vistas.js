@@ -1,5 +1,7 @@
 let vista = 'hoy', W = null, cubrir = null, destIng = 'repartir';
 // Lo que vas escribiendo en el cuadro de registro (para no perderlo al cambiar de pestaña)
+// hoja = la ventana que sube desde abajo (registrar o editar). ED = el gasto que estás editando.
+let hoja = null, ED = null, busqueda = '', mesRes = null;
 let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro', mp: undefined, tr: false, rep: false, fr: 'mes', dia: '' }, NC = null;
 
 const EMOJIS = [
@@ -71,6 +73,7 @@ function vGuia() {
     <div class="f"><button class="redondo gris" data-a="atras" aria-label="${W.i ? 'Atrás' : 'Cancelar'}" ${W.i || S.mes ? '' : 'hidden'}>‹</button><span class="progreso" style="--p:${n / tot * 100}%"><i></i>${n}/${tot}</span></div>
     <span class="emo">${e}</span><h1>${t}</h1><p class="m">${sub}</p>
     <div class="g">${campo}</div></div>
+    ${W.i === 0 && !S.mes ? `<div class="pie" style="position:static;padding-bottom:0"><button data-a="abrirHoja" data-v="restaurar">📥 Ya usaba Rinde: pegar mi respaldo</button></div>` : ''}
     <div class="pie"><button class="p" data-a="sigue">${W.i === tot - 1 ? '¡Crear mi plan! 🚀' : '→ Siguiente'}</button></div>`;
 }
 
@@ -262,13 +265,14 @@ function vHoy() {
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
   const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
   return `${vTengo(t, filas)}
+  ${typeof extraHoy === 'function' ? extraHoy() : ''}
   ${vCubrir()}
   ${sinPerfil}
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
-  ${vRegistro()}
+  ${hoja ? '' : vRegistro()}
   ${t.hay ? vSaldos(filas) : ''}
   ${hay ? vMover() : ''}
   <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
@@ -334,6 +338,9 @@ function vCreditos() {
     <button class="p" data-a="credito">Guardar crédito</button><p class="m">La tasa efectiva anual (E.A.) aparece en tu extracto. Los saldos son estimados; el exacto lo tiene tu banco.</p></div>`;
 }
 
+// Un gasto en lista: tocarlo lo abre para editar; deslizarlo a la izquierda muestra ✏️ y 🗑️
+const filaPago = x => `<div class="desliza"><div class="acciones"><button data-a="editarPago" data-v="${html(x.id)}" aria-label="Editar">✏️</button><button class="rojo" data-a="quitaPago" data-v="${html(x.id)}" aria-label="Borrar">🗑️</button></div>
+  <div class="frente f" data-a="editarPago" data-v="${html(x.id)}">${ico(ecat(x.c), '')}<span style="flex:1;min-width:0"><b>${html(x.n)}</b><br><span class="m">${CATS[x.c][0]} · ${x.f.split('-').reverse().join('/')}${x.mp ? ` · ${METODOS[x.mp][1]}` : ''}</span></span><b class="monto">${pesos(x.m)}</b></div></div>`;
 const barras = (l, alto, claro) => { const max = Math.max(1, ...l.map(x => x[1])); return `<div class="col">${l.map(([t, v]) => `<span>${v ? Math.round(v / 1000) + 'k' : ''}<i style="height:${Math.max(4, v / max * alto)}px;background:${v === max ? '#F7A03C' : claro ? '#B79BE8' : '#6B46B5'}"></i>${t}</span>`).join('')}</div>`; };
 function vDatos() {
   const h = enFechaV(hoyF()), k = actual(), a = h.getFullYear(), ant = mover(k, -1), p = quincena(k).plan;
@@ -346,6 +353,8 @@ function vDatos() {
   const rec = Object.values(rep).filter(r => r.ms.size > 1).map(r => [r.n, r.t / r.ms.size]).sort((x, y) => y[1] - x[1]).slice(0, 8);
   const pagos = [...S.pagos].reverse().sort((x, y) => y.f.localeCompare(x.f)).slice(0, 40);
   return `<div class="h"><span class="m">🐷 Llevas ahorrado</span><div class="num">${pesos(ahorrado())}</div><div style="margin-top:14px">${barras(seis, 84, true)}</div></div>
+  ${typeof vBuscador === 'function' ? vBuscador() : ''}
+  ${typeof vResumenMes === 'function' ? vResumenMes() : ''}
   <div class="k"><h2>🧭 A dónde va tu quincena</h2><div class="stack">${partes.map(x => `<i style="width:${x[1] / tot * 100}%;background:${x[2]}"></i>`).join('')}</div>
     ${partes.map(x => `<div class="f" style="padding-top:8px"><span><i class="pt" style="background:${x[2]}"></i>${emo(x[0])} ${x[0]}</span><span>${pesos(x[1])} <span class="m">${Math.round(x[1] / tot * 100)}%</span></span></div>`).join('')}</div>
   <div class="k"><h2>📊 En qué gastas esta quincena</h2>${cats.map(([c, g, v]) => `<div class="f"><span>${ecat(c)} ${CATS[c][0]}</span><b>${pesos(g)}</b></div><div class="bar"><i style="width:${g / mc * 100}%;background:${CATS[c][1]}"></i></div><p class="m">La pasada completa: ${pesos(v)}</p>`).join('') || '<p class="m">Registra un pago para empezar.</p>'}</div>
@@ -354,8 +363,7 @@ function vDatos() {
   <div class="k"><h2>🏅 Tu control en ${a}</h2><div class="anio">${MESES.map((m, i) => `<div>${m}<div>${[1, 2].map(q => { const v = control(`${a}-${dd(i + 1)}-${q}`); return `<b class="${v === null ? '' : v >= 80 ? 'bien' : v >= 50 ? 'ojo' : 'mal'}">${v === null ? '–' : v}</b>`; }).join('')}</div></div>`).join('')}</div></div>
   ${vMetodos(k)}
   ${S.trans.length ? `<div class="k"><h2>↔️ Entre tus cuentas</h2><p class="m">No cuentan como gasto.</p>${[...S.trans].reverse().slice(0, 15).map(x => `<div class="f it">${ico('↔️')}<span style="flex:1">${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b><button class="chico" data-a="quitaTrans" data-v="${html(x.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}</div>` : ''}
-  <div class="k"><h2>🧾 Últimos pagos</h2>${pagos.map(x => `<div class="it"><div class="f"><span>${ecat(x.c)} ${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}${x.mp ? ` · ${METODOS[x.mp][1]} ${METODOS[x.mp][0]}` : ''}</span></span><b>${pesos(x.m)}</b></div>
-    <div class="f" style="margin-top:6px">${x.cu ? `<span class="m">${CATS[x.c][0]}</span>` : `<select data-pago="${html(x.id)}" aria-label="Categoría">${Object.keys(CATS).map(c => `<option value="${c}" ${c === x.c ? 'selected' : ''}>${ecat(c)} ${CATS[c][0]}</option>`).join('')}</select>`}<button data-a="quitaPago" data-v="${html(x.id)}">Borrar</button></div></div>`).join('') || '<p class="m">Todavía no hay pagos.</p>'}</div>
+  <div class="k"><h2>🧾 Últimos pagos</h2><p class="m">Toca un gasto para editarlo, o deslízalo a la izquierda ←</p>${pagos.map(filaPago).join('') || '<p class="m">Todavía no hay pagos.</p>'}</div>
   <div class="k g"><h2>🔒 Respaldo</h2><p class="m">Guárdalo en Notas cada quincena. Tiene tus montos, no lo compartas.</p><button data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>`;
 }
 
@@ -369,8 +377,8 @@ function vMetodos(k) {
 function vAuto() {
   const url = location.origin + location.pathname, cuando = k => { const f = leerPref(k, ''); if (!f) return null; const n = Math.round((enFechaV(hoyF()) - enFechaV(f)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
   const tarjeta = (e, t, desc, clave, pasos, copiar) => {
-    const u = cuando(clave);
-    return `<div class="k g"><div class="f">${ico(e, u ? 'ok' : '')}<span style="flex:1"><b>${t}</b><br><span class="m">${u ? `✅ Funcionando · último uso ${u}` : '⚪ Sin activar'}</span></span></div>
+    const u = clave && cuando(clave);
+    return `<div class="k g"><div class="f">${ico(e, u ? 'ok' : '')}<span style="flex:1"><b>${t}</b><br><span class="m">${!clave ? '⏰ Se arma una sola vez' : u ? `✅ Funcionando · último uso ${u}` : '⚪ Sin activar'}</span></span></div>
       <p class="m">${desc}</p>${copiar ? `<button data-a="copiarTxt" data-v="${html(copiar)}">📋 Copiar enlace para el atajo</button>` : ''}
       <details id="d_${clave}"><summary><b>Cómo armarlo</b></summary><ol class="pasos">${pasos.map(p => `<li>${p}</li>`).join('')}</ol></details></div>`;
   };
@@ -381,15 +389,17 @@ function vAuto() {
     ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Notificación</b> (iOS 27).', 'Elige la app de tu banco y que el mensaje contenga <b>nómina</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Codificar URL</b> con el texto de la notificación.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#sueldo=')}
   ${tarjeta('💳', 'Compras con tarjeta', 'Cuando el banco te avisa una compra con tu tarjeta, Rinde la anota sola.', 'auto-tarjeta',
     ['Igual que el del sueldo, pero el mensaje debe contener <b>compraste</b> (o la palabra que use tu banco).', 'En el paso del <b>Texto</b> usa el enlace de este cuadro.', 'Si ya lo armaste con #pago= también funciona; solo que aquí saldría como Gasto.'], url + '#tarjeta=')}
+  ${tarjeta('⏰', 'Recordatorio diario', 'Todas las noches te pregunta qué gastaste hoy. Respondes ahí mismo y queda anotado en Rinde.', null,
+    ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Hora del día</b>. Elige la hora (por ejemplo 9:00 p.m.) y <b>Diariamente</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Solicitar entrada</b> con la pregunta: 📝 ¿Qué gastaste hoy? (ej: almuerzo 15 mil)', 'Agrega <b>Codificar URL</b> con la entrada.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>. Si un día no gastaste nada, solo cancela la pregunta.'], url + '#pago=')}
   ${tarjeta('🔒', 'Respaldo en iCloud', 'Guarda una copia de tus datos en iCloud Drive, por si Safari borra la página.', 'respaldo',
     ['En Rinde toca <b>Copiar mis datos</b> (Ajustes).', 'En <b>Atajos</b> crea uno con: <b>Obtener portapapeles</b> → <b>Formatear fecha</b> → <b>Definir nombre</b> (Rinde + fecha).', 'Agrega <b>Guardar archivo</b> en iCloud Drive / Rinde.'], '')}
-  <div class="k g">${ico('📲')}<b>Pon Rinde en tu pantalla de inicio</b><p class="m">En Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Se abre como una app y es menos probable que Safari borre tus datos.</p></div>`;
+  ${navigator.standalone ? '' : `<div class="k g">${ico('📲')}<b>Pon Rinde en tu pantalla de inicio</b><p class="m">En Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Se abre como una app, con su ícono, y Safari no borra tus datos.</p><p class="m">⚠️ La app de inicio guarda sus datos aparte: antes toca <b>Copiar mis datos</b> en Ajustes y, al abrirla, pégalos en "Restaurar".</p></div>`}`;
 }
 
 function vConsejos() {
   const n = control(actual()), v = n ?? 0;
   const msj = n === null ? '👋 Registra tu sueldo y empiezo a medir tu control.' : n >= 90 ? '🏆 Excelente. Tú mandas sobre tu plata.' : n >= 70 ? '💪 Vas bien. Con un ajuste pequeño quedas arriba.' : n >= 50 ? '👀 Ojo: todavía estás a tiempo de corregir.' : '🛑 Momento de frenar. Empieza por el primer consejo.';
-  return `<div class="h" style="text-align:center"><div class="aro" style="background:conic-gradient(#F7A03C ${v}%,#65459F 0)"><div>${n === null ? '–' : n + '%'}</div></div><p style="margin-top:14px;font-size:18px"><b>${msj}</b></p><span class="m">Mira tu ritmo de gasto, tu ahorro y tus créditos</span></div>
+  return `<div class="h" style="text-align:center"><div class="aro" style="background:conic-gradient(#F7A03C ${v}%,#65459F 0)"><div class="carita"><span>${typeof carita === 'function' ? carita(n) : ''}</span><small>${n === null ? '–' : n + '%'}</small></div></div><p style="margin-top:14px;font-size:18px"><b>${msj}</b></p><span class="m">Mira tu ritmo de gasto, tu ahorro y tus créditos</span></div>
   ${consejos().map(c => `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>`).join('')}
   <div class="k"><h2>🧠 El dato de hoy</h2>${DATOS[enFechaV(hoyF()).getDate() % DATOS.length]}</div>
   <p class="k m">Son guías generales calculadas con lo que registras, no asesoría financiera profesional.</p>`;

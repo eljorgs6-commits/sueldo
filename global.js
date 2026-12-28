@@ -66,7 +66,7 @@ function vDia() {
   if (n > 0) S.recur.filter(r => esDiaRec(r, f)).forEach(r => l.push(`<div class="f it">${ico((FUENTES[r.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(r.n)}</b><br><span class="m">🔁 Ingreso que se repite</span></span><b>+${pesos(r.m)}</b></div>`));
   S.trans.filter(x => x.f === f).forEach(x => l.push(`<div class="f it">${ico('↔️')}<span style="flex:1">${html(x.n)}<br><span class="m">Entre tus cuentas (no es gasto)</span></span><b>${pesos(x.m)}</b></div>`));
   ings.forEach(i => l.push(`<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1">${html(i.n)}<br><span class="m">Otro ingreso</span></span><b>+${pesos(i.m)}</b></div>`));
-  pagos.forEach(p => l.push(`<div class="f it">${ico(ecat(p.c))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
+  pagos.forEach(p => l.push(`<div class="f it toca" data-a="editarPago" data-v="${html(p.id)}">${ico(ecat(p.c))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]} · toca para editar</span></span><b>${pesos(p.m)}</b></div>`));
   if (!l.length) l.push(`<p class="m">${n > 0 ? 'No tienes nada programado este día. 😌' : 'No anotaste pagos este día.'}</p>`);
   const anotar = n <= 0 && S.q[quin(f)] ? `<div class="g" style="margin-top:10px"><label class="m" for="calp">¿Se te olvidó anotar un pago de este día?</label><input id="calp" placeholder="almuerzo 15 mil"><button data-cal="anotar">Anotar en este día</button></div>` : '';
   return `<div class="k" aria-live="polite"><h2>${NOMBRE_DIA[d.getDay()]} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()}</h2>
@@ -77,9 +77,14 @@ function vCalendario() {
   const cuentas = cuentasMes(mesVer), dias = Array.from({ length: total }, (_, i) => `${mesVer}-${dd(i + 1)}`), gastos = {};
   S.pagos.filter(p => !p.ini && p.f.startsWith(mesVer)).forEach(p => gastos[p.f] = (gastos[p.f] || 0) + p.m);
   const extra = suma(S.ing.filter(i => i.f.startsWith(mesVer)), i => i.m);
+  // Emojis por día: 🧘 sin gastos, 🔥 gastaste mucho más que tu promedio, 🎉 festivo
+  const dia = {}; S.pagos.filter(p => !p.ini && !p.cu && p.f.startsWith(mesVer)).forEach(p => dia[p.f] = (dia[p.f] || 0) + p.m);
+  const conGasto = Object.values(dia), prom = conGasto.length ? suma(conGasto, v => v) / conGasto.length : 0;
+  const inicio = [...S.pagos.filter(p => !p.ini).map(p => p.f), ...Object.keys(S.q).map(k => k.slice(0, 8) + (k.endsWith('1') ? '01' : '16'))].sort()[0] || h;
   const celdas = dias.map((f, i) => {
     const cu = cuentas.filter(x => x.f === f), paga = esPago(f), debe = cu.some(x => !x.pagada);
-    const marca = `${paga ? '💵' : ''}${debe ? '🧾' : cu.length ? '✅' : ''}` || (gastos[f] ? corto(gastos[f]) : '&nbsp;');
+    const emoji = dia[f] && conGasto.length > 2 && dia[f] > prom * 2 ? '🔥' : !gastos[f] && fest[f] ? '🎉' : !dia[f] && f < h && f >= inicio ? '🧘' : '';
+    const marca = `${paga ? '💵' : ''}${debe ? '🧾' : cu.length ? '✅' : ''}` || emoji || (gastos[f] ? corto(gastos[f]) : '&nbsp;');
     const aviso = [paga && 'te pagan', debe && 'debes pagar', gastos[f] && `gastaste ${pesos(gastos[f])}`, fest[f] && 'festivo'].filter(Boolean).join(', ');
     return `<button data-cal="dia" data-v="${f}" aria-pressed="${f === diaVer}" aria-label="${i + 1}${aviso ? ': ' + aviso : ''}" class="${f === h ? 'hoy' : paga ? 'paga' : debe ? 'debe' : ''}${fest[f] ? ' fest' : ''}">${i + 1}<small>${marca}</small></button>`;
   }).join('');
@@ -88,7 +93,7 @@ function vCalendario() {
     <div class="tres"><div><span class="m">Te llegan</span><b>${pesos(suma(dias.filter(esPago), f => sueldoDe(f)?.s ?? S.mes / 2) + extra)}</b></div><div><span class="m">Pagos fijos</span><b>${pesos(suma(cuentas, x => x.c.m))}</b></div><div><span class="m">Anotaste</span><b>${pesos(suma(Object.values(gastos), v => v))}</b></div></div></div>
   <div class="k"><div class="cal m">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
     <div class="cal">${'<span></span>'.repeat(hueco)}${celdas}</div>
-    <p class="m" style="margin:12px 0 0">💵 Te pagan · 🧾 Debes pagar · ✅ Pagado · 15k: lo que gastaste · En rojo: festivo</p></div>
+    <p class="m" style="margin:12px 0 0">💵 Te pagan · 🧾 Debes pagar · ✅ Pagado · 15k: lo que gastaste · 🧘 Día sin gastos · 🔥 Gastaste el doble de lo normal · 🎉 Festivo</p></div>
   ${vDia()}
   <details class="k" id="dDias"><summary><b>⚙️ Me pagan los días ${d1} y ${d2}</b></summary><div class="d" style="margin:12px 0"><label class="m">Primer pago<input id="cd1" inputmode="numeric" value="${d1}"></label><label class="m">Segundo pago<input id="cd2" inputmode="numeric" value="${d2}"></label></div><button class="p" style="width:100%" data-cal="guardar">Guardar días de pago</button></details>`;
 }
@@ -123,10 +128,11 @@ function vTodo() {
   const cats = DIA.map(x => [x, gasto(r.k, [x])]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...cats.map(x => x[1]));
   const ah = Math.max(0, ahorrado());
   return `${vTengo(t, filas)}
-  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : ct + '%', 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
+  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${typeof carita === 'function' ? carita(ct) : ''} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
     ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('🧾', 'Próximo pago', en(l.find(x => x.t === 'pago')), 'calendario')}
     ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
+  ${typeof vLogros === 'function' ? vLogros() : ''}
   ${t.hay ? vSaldos(filas) : ''}
   <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
   <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
