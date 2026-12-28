@@ -1,6 +1,6 @@
 let vista = 'hoy', W = null, cubrir = null, destIng = 'repartir';
 // Lo que vas escribiendo en el cuadro de registro (para no perderlo al cambiar de pestaña)
-let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro' }, NC = null;
+let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro', mp: undefined, tr: false, rep: false, fr: 'mes', dia: '' }, NC = null;
 
 const EMOJIS = [
   [/arriendo|alquiler/, '🏠'], [/servicio|\bluz\b/, '💡'], [/comida|mercado/, '🍽️'], [/pasaje/, '🚌'], [/gusto|ocio/, '🎉'],
@@ -21,31 +21,57 @@ const selPago = (id, v, extra = '') => `<select id="${id}" ${extra} style="width
 const textoModo = c => !c.q ? `Mitad en cada quincena (${pesos(c.m / 2)})` : `Todo en la ${c.q === 1 ? '1ra' : '2da'} quincena`;
 const TONO = { mal: '🔴', ojo: '⚠️', bien: '✅', info: '💡' };
 
+// Preguntas iniciales: [dato, emoji, título (lo que va en <em> sale en naranja), explicación, tipo]
 const PASOS = [
-  ['mes', '💵 ¿Cuánto ganas al mes?', 'Lo que te llega de verdad, ya con descuentos. Yo lo divido en dos quincenas.', 'm'],
-  ['arriendo', '🏠 ¿Cuánto pagas de arriendo?', 'Si no pagas, déjalo vacío.', 'md'],
-  ['servicios', '💡 ¿Cuánto pagas de servicios al mes?', 'Luz, agua, gas, internet y celular.', 'md'],
-  ['comida', '🍽️ ¿Cuánto gastas en comida al mes?', 'Mercado, almuerzos y domicilios. Un aproximado sirve.', 'm'],
-  ['pasajes', '🚌 ¿Cuánto gastas en pasajes al mes?', 'Bus, taxi, aplicaciones o gasolina.', 'm'],
-  ['otros', '📦 ¿Otros pagos fijos al mes?', 'Estudio, salud o ayuda a la familia. Los créditos van después, en su pestaña.', 'md'],
-  ['modo', '🐷 ¿Qué tan fuerte quieres ahorrar?', 'Con esto calculo los porcentajes por ti.', 'modo'],
-  ['meta', '🎯 ¿Para qué quieres ahorrar?', 'Puedes dejarlo vacío y ponerlo después.', 'meta']
+  ['foco', '👛', '¿Qué cambiaría <em>más</em> tus finanzas?', 'Elige una.', 'una'],
+  ['fugas', '🔥', '¿En qué se te va <em>más</em> la plata?', 'Elige hasta 3. Te creo esas categorías para que las vigiles.', 'varias'],
+  ['registro', '📝', '¿Cómo prefieres <em>anotar</em> tus gastos?', 'Elige una. Te muestro la forma más cómoda.', 'una'],
+  ['mes', '💵', '¿Cuánto <em>ganas</em> al mes?', 'Lo que te llega de verdad, ya con descuentos. Yo lo divido en dos quincenas.', 'm'],
+  ['arriendo', '🏠', '¿Cuánto pagas de <em>arriendo</em>?', 'Si no pagas, déjalo vacío.', 'md'],
+  ['servicios', '💡', '¿Cuánto pagas de <em>servicios</em> al mes?', 'Luz, agua, gas, internet y celular.', 'md'],
+  ['comida', '🍽️', '¿Cuánto gastas en <em>comida</em> al mes?', 'Mercado, almuerzos y domicilios. Un aproximado sirve.', 'm'],
+  ['pasajes', '🚌', '¿Cuánto gastas en <em>pasajes</em> al mes?', 'Bus, taxi, aplicaciones o gasolina.', 'm'],
+  ['otros', '📦', '¿<em>Otros</em> pagos fijos al mes?', 'Estudio, salud o ayuda a la familia. Después puedes agregar más en Ajustes, y los créditos van en su pestaña.', 'md'],
+  ['modo', '🐷', '¿Qué tan <em>fuerte</em> quieres ahorrar?', 'Con esto calculo los porcentajes por ti.', 'modo'],
+  ['meta', '🎯', '¿Para qué quieres <em>ahorrar</em>?', 'Puedes dejarlo vacío y ponerlo después.', 'meta']
 ];
+const OPCIONES = {
+  foco: [['saber', '🧠', 'Saber exactamente a dónde va mi plata'], ['menos', '🙅', 'Gastar menos en cosas que no necesito'], ['calma', '😌', 'Dejar de estresarme por la plata'], ['meta', '💰', 'Empezar a ahorrar para algo específico']],
+  fugas: [['comer', '🍔', 'Comer afuera'], ['antojos', '☕', 'Antojos'], ['subs', '📱', 'Suscripciones'], ['salidas', '🕺', 'Salidas'], ['compras', '👖', 'Compras'], ['domis', '🛵', 'Domicilios']],
+  registro: [['voz', '🎤', 'Diciéndolo en voz alta'], ['auto', '💳', 'Que se anote solo al pagar'], ['escribir', '⌨️', 'Escribiéndolo rápido'], ['facil', '🤷', 'Lo que sea más fácil en el momento']]
+};
+// Categorías que se crean según lo que elijas en "¿En qué se te va la plata?": [nombre, emoji, parte, color, palabras]
+const FUGAS = {
+  comer: ['Comer afuera', '🍔', 'gustos', '#e07b1a', 'restaurante|corrientazo|hamburguesa|pizza|sushi|asadero|comer afuera'],
+  antojos: ['Antojos', '☕', 'gustos', '#8a6a2f', 'cafe|helado|postre|dulce|snack|antojo|galleta|chocolate|juan valdez|tostao'],
+  subs: ['Suscripciones', '📱', 'gustos', '#5b6bc0', 'netflix|spotify|disney|hbo|max|prime|youtube|apple|icloud|suscripcion|crunchyroll'],
+  salidas: ['Salidas', '🕺', 'gustos', '#b0357a', 'bar|cerveza|rumba|fiesta|discoteca|salida|cine|trago|concierto'],
+  compras: ['Compras', '🛍️', 'gustos', '#d9584f', 'zara|koaj|amazon|temu|shein|falabella|mercadolibre|compra|tenis|ropa'],
+  domis: ['Domicilios', '🛵', 'comida', '#f7a03c', 'rappi|domicilio|ifood|didi food|picap']
+};
 const NOMBRES = { arriendo: 'Arriendo', servicios: 'Servicios', otros: 'Otros fijos' };
 const ICONO_MODO = { suave: '🌱', normal: '⚖️', fuerte: '💪' };
 const dinero = (id, v, ph = '0') => `<input id="${id}" class="din" inputmode="numeric" placeholder="${ph}" value="${v ? miles(v) : ''}">`;
 
 function vGuia() {
-  const [c, t, s, tipo] = PASOS[W.i], d = W.d;
-  let campo;
-  if (tipo === 'm') campo = `<label class="m" for="gm">Valor al mes</label>${dinero('gm', d[c])}`;
-  if (tipo === 'md') campo = `<label class="m" for="gm">Valor al mes</label>${dinero('gm', d[c].m)}<label class="m" for="gd">📅 ¿Qué día se paga? (1 a 31)</label><input id="gd" inputmode="numeric" placeholder="5" value="${d[c].d || ''}">
+  const [c, e, t, sub, tipo] = PASOS[W.i], d = W.d;
+  let campo = '';
+  const grande = (v, ph = '0') => `<label class="plata"><span>$</span><input id="gm" class="din" inputmode="numeric" placeholder="${ph}" value="${v ? miles(v) : ''}" aria-label="Valor"></label>`;
+  if (tipo === 'una' || tipo === 'varias') campo = `<div class="opciones">${OPCIONES[c].map(([v, em, txt]) => {
+    const on = tipo === 'una' ? d[c] === v : d[c].includes(v);
+    return `<button class="opc" data-a="gop" data-v="${v}" aria-pressed="${on}"><span class="em">${em}</span><span>${txt}</span></button>`;
+  }).join('')}</div>${tipo === 'varias' ? `<p class="m">${d[c].length} de 3 seleccionadas</p>` : ''}`;
+  if (tipo === 'm') campo = `<span class="m">Valor al mes</span>${grande(d[c])}`;
+  if (tipo === 'md') campo = `<span class="m">Valor al mes</span>${grande(d[c].m)}<label class="m" for="gd">📅 ¿Qué día se paga? (1 a 31)</label><input id="gd" inputmode="numeric" placeholder="5" value="${d[c].d || ''}">
     <label class="m" for="gq">✂️ ¿Cómo quieres apartarlo?</label>${selPago('gq', d[c].q)}<p class="m">Si lo pagas de una, escoge la quincena del sueldo con el que lo vas a pagar.</p>`;
   if (tipo === 'modo') campo = Object.entries(MODOS).map(([k, m]) => `<button class="op" data-a="modo" data-v="${k}" aria-pressed="${d.modo === k}">${ico(ICONO_MODO[k])}<span><b>${m[0]}</b><br>${m[1]}<br><span class="m">De lo que sobra: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</span></span></button>`).join('');
-  if (tipo === 'meta') campo = `<label class="m" for="gn">Tu meta</label><input id="gn" placeholder="Viaje" value="${html(d.meta.n)}"><label class="m" for="gm">¿Cuánto necesitas?</label>${dinero('gm', d.meta.total)}`;
-  return `<div class="h"><span class="m">Paso ${W.i + 1} de ${PASOS.length}</span><div class="bar claro"><i style="width:${(W.i + 1) / PASOS.length * 100}%;background:#F7A03C"></i></div></div>
-  <div class="k g"><h1>${t}</h1><p class="m">${s}</p>${campo}<button class="p" data-a="sigue">${W.i === PASOS.length - 1 ? '¡Empezar! 🚀' : 'Siguiente'}</button>
-  ${W.i || S.mes ? `<button data-a="atras">${W.i ? 'Atrás' : 'Cancelar'}</button>` : ''}</div>`;
+  if (tipo === 'meta') campo = `<label class="m" for="gn">Tu meta</label><input id="gn" placeholder="Viaje" value="${html(d.meta.n)}"><span class="m">¿Cuánto necesitas?</span>${grande(d.meta.total)}`;
+  const n = W.i + 1, tot = W.solo || PASOS.length;
+  return `<div class="guia">
+    <div class="f"><button class="redondo gris" data-a="atras" aria-label="${W.i ? 'Atrás' : 'Cancelar'}" ${W.i || S.mes ? '' : 'hidden'}>‹</button><span class="progreso" style="--p:${n / tot * 100}%"><i></i>${n}/${tot}</span></div>
+    <span class="emo">${e}</span><h1>${t}</h1><p class="m">${sub}</p>
+    <div class="g">${campo}</div></div>
+    <div class="pie"><button class="p" data-a="sigue">${W.i === tot - 1 ? '¡Crear mi plan! 🚀' : '→ Siguiente'}</button></div>`;
 }
 
 // Las cinco partes que se pueden gastar o mover
@@ -132,18 +158,26 @@ const NOMBRE_PARTE = { comida: '🍽️ Comida', pasajes: '🚌 Pasajes', gustos
 const tile = (a, id, n, e, col, on) => `<button class="tile" data-a="${a}" data-v="${html(id)}" aria-pressed="${on}" style="--cc:${col || '#7B55C9'}"><span class="ico">${e}</span><span>${html(n)}</span></button>`;
 function vRegistro() {
   const g = R.tipo === 'gasto', k = actual(), l = ingresosDe(k), [ah, im] = MODOS[S.modo].slice(2);
+  if (R.mp === undefined) R.mp = leerPref('mp', '');
+  const dia = R.dia || Number(hoyF().slice(8));
   const OPS = [['repartir', '⚖️ Repartir', `${ah}% ahorro, ${im}% imprevistos y el resto a gustos`], ['ahorro', '🐷 Ahorro', ''], ['gustos', '🎉 Gustos', ''], ['imprev', '🩹 Imprevistos', '']];
   const tiles = g ? [...PICKABLE, ...S.cats.map(c => c.id)].map(c => tile('rcat', c, CATS[c][0], ecat(c), CATS[c][1], c === R.cat))
     : Object.entries(FUENTES).map(([id, f]) => tile('rfuente', id, f[0], f[1], f[2] || '#2F8F55', id === R.fuente));
   return `<div class="k g" id="registro">
     <div class="seg"><button data-a="rtipo" data-v="gasto" aria-pressed="${g}">💸 Gasto</button><button data-a="rtipo" data-v="ingreso" aria-pressed="${!g}">💰 Ingreso</button></div>
-    <input id="${g ? 'pago' : 'ing'}" class="grande" value="${html(R.n)}" placeholder="${g ? '¿En qué fue? Ej: tenis 180 mil' : '¿De dónde vino? Ej: venta 80 mil'}" aria-label="${g ? 'En qué fue' : 'De dónde vino'}">
+    <div class="f"><input id="${g ? 'pago' : 'ing'}" class="grande" value="${html(R.n)}" placeholder="${g ? '¿En qué fue? Ej: tenis 180 mil' : '¿De dónde vino? Ej: venta 80 mil'}" aria-label="${g ? 'En qué fue' : 'De dónde vino'}">
+      <button class="mic" data-a="dictar" aria-label="Dictar con la voz">🎤</button></div>
     <label class="plata"><span>$</span><input id="rm" class="din" inputmode="numeric" placeholder="0" value="${html(R.m)}" aria-label="Valor"></label>
-    <span class="m">${g ? 'Selecciona una categoría (o la adivino por el nombre)' : '¿De dónde viene esa plata?'}</span>
-    <div class="tiles">${tiles.join('')}<button class="tile mas" data-a="nuevaCat" data-v="${R.tipo}"><span class="ico">＋</span><span>Agregar</span></button></div>
-    ${g ? `<div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div>`
+    ${g && R.tr ? '' : `<span class="m">${g ? 'Selecciona una categoría (o la adivino por el nombre)' : '¿De dónde viene esa plata?'}</span>
+    <div class="tiles">${tiles.join('')}<button class="tile mas" data-a="nuevaCat" data-v="${R.tipo}"><span class="ico">＋</span><span>Agregar</span></button></div>`}
+    ${g ? `${R.tr ? '' : `<span class="m">¿Cómo pagaste?</span><div class="chips">${Object.entries(METODOS).map(([v, [t, e]]) => `<button data-a="rmp" data-v="${v}" aria-pressed="${v === R.mp}">${e} ${t}</button>`).join('')}</div>`}
+    <label class="switch"><span><b>↔️ Va para otra cuenta mía</b><br><span class="m">Pasar plata entre tus cuentas no es un gasto</span></span><input type="checkbox" id="rtr" ${R.tr ? 'checked' : ''}></label>
+    ${R.tr ? '<button class="p" data-a="transferir">↔️ Guardar movimiento</button>' : '<div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div>'}`
     : `<span class="m">¿A dónde lo mando?</span><div class="chips">${OPS.map(([v, t]) => `<button data-a="inga" data-v="${v}" aria-pressed="${v === destIng}">${t}</button>`).join('')}</div>
     <p class="m" id="ingnota">${OPS.find(o => o[0] === destIng)[2] || 'Todo va a esa parte.'}</p>
+    <div class="caja"><label class="switch"><span><b>🔁 Este ingreso se repite</b><br><span class="m">${R.rep ? `Lo anoto solo ${R.fr === 'mes' ? `el día ${dia} de cada mes` : `los días ${dia <= 15 ? `${dia} y ${dia + 15}` : `${dia - 15} y ${dia}`} de cada mes`}` : 'Como un arriendo que te pagan o un sueldo extra'}</span></span><input type="checkbox" id="rrep" ${R.rep ? 'checked' : ''}></label>
+    ${R.rep ? `<div class="seg"><button data-a="rfr" data-v="mes" aria-pressed="${R.fr === 'mes'}">Mensual</button><button data-a="rfr" data-v="quin" aria-pressed="${R.fr === 'quin'}">Quincenal</button></div>
+      <label class="m">📅 Día en que te llega<input id="rdia" inputmode="numeric" value="${dia}"></label>` : ''}</div>
     <button class="p" data-a="ingreso">💰 Guardar ingreso</button>
     ${S.q[k] ? '' : '<p class="m">Todavía no registras el sueldo de esta quincena. El ingreso queda guardado y se suma apenas lo registres.</p>'}
     ${l.length ? `<b style="margin-top:6px">Ingresos de esta quincena · ${pesos(suma(l, i => i.m))}</b>` : ''}
@@ -227,8 +261,10 @@ function vHoy() {
   const sueldo = hay && prox ? '' : `<div class="k g"><b>💵 ${hay ? '¿Llegó tu próximo sueldo?' : '¿Ya te pagaron esta quincena?'}</b><label class="m" for="sueldo">¿Cuánto llegó?</label>${dinero('sueldo', S.mes / 2)}
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
+  const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
   return `${vTengo(t, filas)}
   ${vCubrir()}
+  ${sinPerfil}
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
@@ -284,9 +320,38 @@ function vDatos() {
   <div class="k"><h2>🔥 Tus días más caros</h2>${barras(sem, 70)}</div>
   <div class="k"><h2>🔁 Lo que se repite</h2>${rec.map(r => `<div class="f it"><span>${html(r[0])}</span><b>${pesos(r[1])} al mes</b></div>`).join('') || '<p class="m">Aquí saldrán los pagos que hagas en dos meses distintos.</p>'}</div>
   <div class="k"><h2>🏅 Tu control en ${a}</h2><div class="anio">${MESES.map((m, i) => `<div>${m}<div>${[1, 2].map(q => { const v = control(`${a}-${dd(i + 1)}-${q}`); return `<b class="${v === null ? '' : v >= 80 ? 'bien' : v >= 50 ? 'ojo' : 'mal'}">${v === null ? '–' : v}</b>`; }).join('')}</div></div>`).join('')}</div></div>
-  <div class="k"><h2>🧾 Últimos pagos</h2>${pagos.map(x => `<div class="it"><div class="f"><span>${ecat(x.c)} ${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b></div>
+  ${vMetodos(k)}
+  ${S.trans.length ? `<div class="k"><h2>↔️ Entre tus cuentas</h2><p class="m">No cuentan como gasto.</p>${[...S.trans].reverse().slice(0, 15).map(x => `<div class="f it">${ico('↔️')}<span style="flex:1">${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b><button class="chico" data-a="quitaTrans" data-v="${html(x.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}</div>` : ''}
+  <div class="k"><h2>🧾 Últimos pagos</h2>${pagos.map(x => `<div class="it"><div class="f"><span>${ecat(x.c)} ${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}${x.mp ? ` · ${METODOS[x.mp][1]} ${METODOS[x.mp][0]}` : ''}</span></span><b>${pesos(x.m)}</b></div>
     <div class="f" style="margin-top:6px">${x.cu ? `<span class="m">${CATS[x.c][0]}</span>` : `<select data-pago="${html(x.id)}" aria-label="Categoría">${Object.keys(CATS).map(c => `<option value="${c}" ${c === x.c ? 'selected' : ''}>${ecat(c)} ${CATS[c][0]}</option>`).join('')}</select>`}<button data-a="quitaPago" data-v="${html(x.id)}">Borrar</button></div></div>`).join('') || '<p class="m">Todavía no hay pagos.</p>'}</div>
   <div class="k g"><h2>🔒 Respaldo</h2><p class="m">Guárdalo en Notas cada quincena. Tiene tus montos, no lo compartas.</p><button data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>`;
+}
+
+function vMetodos(k) {
+  const l = S.pagos.filter(p => p.mp && quin(p.f) === k), tot = suma(l, p => p.m);
+  if (!tot) return '';
+  return `<div class="k"><h2>💳 Cómo pagaste esta quincena</h2>${Object.entries(METODOS).map(([v, [t, e]]) => [t, e, suma(l.filter(p => p.mp === v), p => p.m)]).filter(x => x[2]).map(([t, e, v]) => `<div class="f"><span>${e} ${t}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / tot * 100}%"></i></div>`).join('')}</div>`;
+}
+
+// ===== Automatizaciones: atajos del iPhone =====
+function vAuto() {
+  const url = location.origin + location.pathname, cuando = k => { const f = leerPref(k, ''); if (!f) return null; const n = Math.round((enFechaV(hoyF()) - enFechaV(f)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
+  const tarjeta = (e, t, desc, clave, pasos, copiar) => {
+    const u = cuando(clave);
+    return `<div class="k g"><div class="f">${ico(e, u ? 'ok' : '')}<span style="flex:1"><b>${t}</b><br><span class="m">${u ? `✅ Funcionando · último uso ${u}` : '⚪ Sin activar'}</span></span></div>
+      <p class="m">${desc}</p>${copiar ? `<button data-a="copiarTxt" data-v="${html(copiar)}">📋 Copiar enlace para el atajo</button>` : ''}
+      <details id="d_${clave}"><summary><b>Cómo armarlo</b></summary><ol class="pasos">${pasos.map(p => `<li>${p}</li>`).join('')}</ol></details></div>`;
+  };
+  return `<div class="h"><div class="f"><button class="redondo" data-a="ver" data-v="ajustes" aria-label="Volver">‹</button><b style="font-size:22px;flex:1">⚡ Automatizaciones</b></div><p class="m" style="margin-top:8px">Atajos del iPhone para que anotar te tome segundos. Se arman una sola vez en la app <b>Atajos</b>.</p></div>
+  ${tarjeta('✍️', 'Anotar un gasto (y con Siri)', 'Abres el atajo, escribes o dices "almuerzo 15 mil" y queda anotado. Si lo llamas "Gasto", puedes decir: Oye Siri, Gasto.', 'auto-pago',
+    ['Abre la app <b>Atajos</b> y toca <b>＋</b> para crear uno nuevo. Ponle de nombre <b>Gasto</b>.', 'Agrega la acción <b>Solicitar entrada</b>. En la pregunta escribe: ¿Qué pagaste?', 'Agrega <b>Codificar URL</b> y deja que use la <i>Entrada solicitada</i>.', 'Agrega <b>Texto</b>: pega el enlace copiado y, al final, pon la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b> (usa el Texto anterior). ¡Listo!'], url + '#pago=')}
+  ${tarjeta('💵', 'Sueldo automático', 'Cuando tu banco te avisa que llegó la nómina, Rinde registra el sueldo solo.', 'auto-sueldo',
+    ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Notificación</b> (iOS 27).', 'Elige la app de tu banco y que el mensaje contenga <b>nómina</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Codificar URL</b> con el texto de la notificación.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#sueldo=')}
+  ${tarjeta('💳', 'Compras con tarjeta', 'Cuando el banco te avisa una compra con tu tarjeta, Rinde la anota sola.', 'auto-tarjeta',
+    ['Igual que el del sueldo, pero el mensaje debe contener <b>compraste</b> (o la palabra que use tu banco).', 'En el paso del <b>Texto</b> usa el enlace de este cuadro.', 'Si ya lo armaste con #pago= también funciona; solo que aquí saldría como Gasto.'], url + '#tarjeta=')}
+  ${tarjeta('🔒', 'Respaldo en iCloud', 'Guarda una copia de tus datos en iCloud Drive, por si Safari borra la página.', 'respaldo',
+    ['En Rinde toca <b>Copiar mis datos</b> (Ajustes).', 'En <b>Atajos</b> crea uno con: <b>Obtener portapapeles</b> → <b>Formatear fecha</b> → <b>Definir nombre</b> (Rinde + fecha).', 'Agrega <b>Guardar archivo</b> en iCloud Drive / Rinde.'], '')}
+  <div class="k g">${ico('📲')}<b>Pon Rinde en tu pantalla de inicio</b><p class="m">En Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Se abre como una app y es menos probable que Safari borre tus datos.</p></div>`;
 }
 
 function vConsejos() {

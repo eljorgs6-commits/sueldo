@@ -5,11 +5,19 @@ const conMillones = t => String(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)
 
 function abrirGuia() {
   const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0, q: c?.q || 0 }; };
-  W = { i: 0, d: { mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: { ...S.meta }, arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
+  const pf = S.perfil || {};
+  W = { i: 0, d: { foco: pf.foco || '', fugas: [...(pf.fugas || [])], registro: pf.registro || '', mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: { ...S.meta }, arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
 }
 function cerrarGuia() {
   const d = W.d;
-  Object.assign(S, { mes: d.mes, comida: d.comida, pasajes: d.pasajes, modo: d.modo, meta: d.meta });
+  Object.assign(S, { mes: d.mes, comida: d.comida, pasajes: d.pasajes, modo: d.modo, meta: d.meta, perfil: { foco: d.foco, fugas: d.fugas, registro: d.registro } });
+  // Crea las categorías de lo que dijiste que se te va la plata
+  d.fugas.forEach(f => {
+    const [n, e, p, col, k] = FUGAS[f];
+    if (!Object.values(CATS).some(c => simple(c[0]) === simple(n))) S.cats.push({ id: 'u_' + uid(), n, e, col, p, k });
+  });
+  cargarCats();
+  if (W.solo) { W = null; vista = 'hoy'; listo(); scrollTo(0, 0); return toast('✨ Listo, Rinde ya está a tu medida'); }
   for (const [id, n] of Object.entries(NOMBRES)) {
     const c = cuentaDe(id);
     if (!d[id].m) S.cuentas = S.cuentas.filter(x => x.id !== id);
@@ -38,7 +46,7 @@ function registrar(t, forz = {}) {
   else {
     c = forz.c || clasificar(n);
     if (forz.c && n !== CATS[forz.c][0] && clasificar(n) !== forz.c) S.mem[simple(n)] = forz.c;
-    S.pagos.push({ id: uid(), n, m, c, f: hoyF() });
+    S.pagos.push({ id: uid(), n, m, c, f: hoyF(), ...(METODOS[forz.mp] ? { mp: forz.mp } : {}) });
   }
   vista = 'hoy'; R = { ...R, n: '', m: '', cat: null };
   // Si la parte de donde sale el pago queda en negativo, pregunto de dónde sacar lo que falta
@@ -70,8 +78,10 @@ function atender() {
   recibir(quin(fecha(d)), leerMonto(conMillones(h[2])));
 }
 function leerEnlace() {
-  const h = location.hash.match(/^#(pago|sueldo)=([\s\S]+)$/); if (!h) return;
+  const h = location.hash.match(/^#(pago|sueldo|tarjeta)=([\s\S]+)$/); if (!h) return;
   try { h[2] = decodeURIComponent(h[2]); } catch {}
+  if (!PRUEBA) guardarPref('auto-' + h[1], hoyF());
+  if (h[1] === 'tarjeta') h[1] = 'pago';
   history.replaceState(null, '', location.pathname);
   pendiente = h; atender();
 }
@@ -136,21 +146,76 @@ function pasar() {
   moverPlata(de, a, m);
   listo(); toast(`🎚️ Pasaste ${pesos(m)} de ${PARTE[de][0]} a ${PARTE[a][0]}. Muévelos también en tu cuenta`);
 }
+// Suma un ingreso a su quincena según a dónde va (repartir, ahorro, gustos o imprevistos)
+function sumarIngreso(o) {
+  const [pa, pi] = MODOS[S.modo].slice(2), r = { ahorro: 0, imprev: 0, gustos: 0 };
+  if (o.dest === 'repartir') { r.ahorro = Math.floor(o.m * pa / 100); r.imprev = Math.floor(o.m * pi / 100); r.gustos = o.m - r.ahorro - r.imprev; }
+  else r[o.dest] = o.m;
+  S.ing.push({ id: uid(), n: o.n, m: o.m, f: o.f, k: o.k, t: o.t, r });
+  const x = S.q[o.k];
+  if (x) { x.plan.ahorro += r.ahorro; x.plan.imprev += r.imprev; x.plan.dia += r.gustos; }
+  return { x, r };
+}
 function ingreso() {
   const t0 = $('ing').value, rm = num($('rm')?.value || ''), t = conMillones(t0), m = rm || leerMonto(t);
   if (!m) return toast('Escribe cuánto te entró. Ejemplo: venta 80 mil');
   let n = (rm && !/\d/.test(t0) ? t0.trim() : leerNombre(t)).replace(/^(me )?(entr[oó]|lleg[oó]|recib[ií]|ingreso)\s*/i, '');
   const fu = FUENTES[R.fuente] ? R.fuente : 'f_otro';
   n = n && n !== 'Pago' ? n[0].toUpperCase() + n.slice(1, 60) : fu === 'f_otro' ? 'Otro ingreso' : FUENTES[fu][0];
-  const k = actual(), [pa, pi] = MODOS[S.modo].slice(2), r = { ahorro: 0, imprev: 0, gustos: 0 };
-  if (destIng === 'repartir') { r.ahorro = Math.floor(m * pa / 100); r.imprev = Math.floor(m * pi / 100); r.gustos = m - r.ahorro - r.imprev; }
-  else r[destIng] = m;
-  S.ing.push({ id: uid(), n, m, f: hoyF(), k, t: fu, r });
-  R = { ...R, n: '', m: '' };
-  const x = S.q[k];
-  if (x) { x.plan.ahorro += r.ahorro; x.plan.imprev += r.imprev; x.plan.dia += r.gustos; }
+  let rep = '';
+  if (R.rep) {
+    const d = num($('rdia')?.value || '') || Number(hoyF().slice(8));
+    if (d < 1 || d > 31) return toast('Escribe el día en que te llega, del 1 al 31');
+    S.recur.push({ id: uid(), n, m, t: fu, dest: destIng, d, fr: R.fr, ult: hoyF() });
+    rep = R.fr === 'mes' ? ` Lo anoto solo cada día ${d}.` : ' Lo anoto solo cada quincena.';
+  }
+  const { x, r } = sumarIngreso({ n, m, f: hoyF(), k: actual(), t: fu, dest: destIng });
+  R = { ...R, n: '', m: '', rep: false, dia: '' };
   listo();
-  toast(x ? `💰 Sumé ${pesos(m)} a esta quincena${r.ahorro ? '. Pasa lo del ahorro a tu cuenta' : ''}` : `💰 Guardé ${pesos(m)}. Se suma cuando registres el sueldo`);
+  toast((x ? `💰 Sumé ${pesos(m)} a esta quincena${r.ahorro ? '. Pasa lo del ahorro a tu cuenta' : ''}.` : `💰 Guardé ${pesos(m)}. Se suma cuando registres el sueldo.`) + rep);
+}
+// Ingresos que se repiten: ¿le toca a esta fecha?
+function esDiaRec(r, f) {
+  const dia = Number(f.slice(8)), fin = ultimo(f.slice(0, 7));
+  if (dia === Math.min(r.d, fin)) return true;
+  return r.fr === 'quin' && dia === Math.min(r.d <= 15 ? r.d + 15 : r.d - 15, fin);
+}
+// Anota solos los ingresos que se repiten y que ya llegaron desde la última vez
+function aplicarRecurrentes() {
+  let n = 0;
+  const h = hoyF();
+  S.recur.forEach(r => {
+    for (let f = sumar(r.ult, 1), i = 0; f <= h && i < 400; f = sumar(f, 1), i++)
+      if (esDiaRec(r, f)) { sumarIngreso({ n: r.n, m: r.m, f, k: quin(f), t: r.t, dest: r.dest }); n++; }
+    if (r.ult < h) r.ult = h;
+  });
+  if (n) toast(`🔁 Anoté solo ${n === 1 ? 'un ingreso que se repite' : `${n} ingresos que se repiten`}`);
+  return n;
+}
+function transferir() {
+  const t0 = $('pago').value, rm = num($('rm')?.value || ''), t = conMillones(t0), m = rm || leerMonto(t);
+  if (!m) return toast('Escribe cuánto pasaste');
+  const n = (rm && !/\d/.test(t0) ? t0.trim() : leerNombre(t)).replace(/^Pago$/, '') || 'A otra cuenta mía';
+  S.trans.push({ id: uid(), n: n.slice(0, 60), m, f: hoyF() });
+  R = { ...R, n: '', m: '', tr: false };
+  listo(); toast(`↔️ Anotado: ${pesos(m)} entre tus cuentas. No cuenta como gasto`);
+}
+function dictar() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('🎤 Aquí no puedo escuchar. Toca el micrófono del teclado del iPhone y dilo');
+  const rec = new SR(), b = document.querySelector('[data-a="dictar"]');
+  rec.lang = 'es-CO'; rec.interimResults = false; rec.maxAlternatives = 1;
+  b?.classList.add('oyendo'); toast('🎤 Te escucho… di por ejemplo "almuerzo 15 mil"');
+  rec.onresult = e => {
+    const t = e.results[0][0].transcript, campo = $(R.tipo === 'gasto' ? 'pago' : 'ing'), m = leerMonto(conMillones(t));
+    R.n = t; if (campo) campo.value = t;
+    if (m) { R.m = miles(m); if ($('rm')) $('rm').value = R.m; }
+    if (R.tipo === 'gasto' && !R.cat) marcarTiles('rcat', clasificar(leerGasto(t).n), true);
+    toast(`🎤 "${t}"${m ? '' : '. No oí el valor, escríbelo'}`);
+  };
+  rec.onerror = e => toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '🎤 Dale permiso al micrófono en Safari (o usa el micrófono del teclado)' : '🎤 No te entendí, intenta otra vez');
+  rec.onend = () => b?.classList.remove('oyendo');
+  try { rec.start(); } catch { b?.classList.remove('oyendo'); }
 }
 function cerrar(destino) {
   const k = porCerrar(); if (!k) return;
@@ -168,10 +233,11 @@ function cerrar(destino) {
 const ACC = {
   ver(v) { vista = v; pintar(); scrollTo(0, 0); },
   guia() { abrirGuia(); pintar(); scrollTo(0, 0); },
+  perfil() { abrirGuia(); W.solo = 3; pintar(); scrollTo(0, 0); },
   modo(v) { W.d.modo = v; pintar(); },
   atras() { if (W.i) W.i--; else W = null; pintar(); },
   sigue() {
-    const [c, , , tipo] = PASOS[W.i], m = $('gm') ? num($('gm').value) : 0;
+    const [c, , , , tipo] = PASOS[W.i], m = $('gm') ? num($('gm').value) : 0;
     if (tipo === 'm') W.d[c] = m;
     if (tipo === 'md') {
       const d = num($('gd').value);
@@ -179,11 +245,30 @@ const ACC = {
       W.d[c] = { m, d, q: Number($('gq').value) || 0 };
     }
     if (tipo === 'meta') W.d.meta = { n: $('gn').value.trim(), total: m };
+    if (tipo === 'una' && !W.d[c]) return toast('Elige una opción 👆');
     if (c === 'mes' && !m) return toast('Escribe cuánto ganas al mes');
-    if (++W.i >= PASOS.length) return cerrarGuia();
+    if (++W.i >= (W.solo || PASOS.length)) return cerrarGuia();
     pintar(); scrollTo(0, 0);
   },
-  puedo, pasar, cerrar, ingreso,
+  puedo, pasar, cerrar, ingreso, transferir, dictar,
+  gop(v) {
+    const [c, , , , tipo] = PASOS[W.i];
+    if (tipo === 'una') W.d[c] = v;
+    else {
+      const l = W.d[c];
+      if (l.includes(v)) l.splice(l.indexOf(v), 1);
+      else if (l.length >= 3) return toast('Máximo 3. Quita una para escoger otra');
+      else l.push(v);
+    }
+    pintar();
+  },
+  rmp(v) { R.mp = R.mp === v ? '' : v; guardarPref('mp', R.mp); marcarTiles('rmp', R.mp); },
+  rfr(v) { R.fr = v; pintar(); },
+  quitaTrans(v) { if (!confirm('¿Borrar este movimiento?')) return; S.trans = S.trans.filter(x => x.id !== v); listo(); },
+  async copiarTxt(v) {
+    try { await navigator.clipboard.writeText(v); toast('📋 Copiado. Pégalo en el atajo'); }
+    catch { prompt('Copia este enlace:', v); }
+  },
   rtipo(v) { R.tipo = v; pintar(); },
   rcat(v) { R.cat = R.cat === v ? null : v; marcarTiles('rcat', R.cat); },
   rfuente(v) { R.fuente = v; marcarTiles('rfuente', v); },
@@ -234,7 +319,7 @@ const ACC = {
     if (cubrir.falta < 1) cubrir = null;
     listo(); toast(`🎚️ Saqué ${pesos(m)} de ${PARTE[v][0]} para ${PARTE[p][0]}${v === 'ahorro' || v === 'imprev' ? '. Muévelos también en tu cuenta' : ''}`);
   },
-  pago() { registrar($('pago').value, { m: num($('rm')?.value || ''), c: R.cat }); },
+  pago() { registrar($('pago').value, { m: num($('rm')?.value || ''), c: R.cat, mp: R.mp }); },
   sueldo(v) { recibir(v, num($('sueldo').value), $('previo') ? num($('previo').value) : 0); },
   cuenta(v) { const c = cuentaDe(v); if (!c || !confirm(`¿Marcar ${c.n} como pagado por ${pesos(c.m)}?`)) return; pagarCuenta(c); listo(); toast(c.t === 'c' && !c.faltan ? '🎉 ¡Terminaste este crédito!' : '✅ Pago registrado'); },
   credito() {
@@ -271,7 +356,7 @@ const ACC = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) ACC[b.dataset.a](b.dataset.v); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
-  if (e.target.id === 'pago') puedo();
+  if (e.target.id === 'pago') R.tr ? transferir() : puedo();
   else if (e.target.id === 'ing') ingreso();
   else if (e.target.id === 'rm') R.tipo === 'gasto' ? puedo() : ingreso();
   else if (W) ACC.sigue();
@@ -280,6 +365,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('din')) t.value = t.value ? miles(num(t.value)) : '';
   if (t.id === 'rm') R.m = t.value;
+  if (t.id === 'rdia') R.dia = num(t.value) || '';
   if (t.id === 'ing') R.n = t.value;
   if (t.id === 'pago') {
     R.n = t.value;
@@ -307,6 +393,8 @@ document.addEventListener('change', e => {
     const p = S.pagos.find(p => p.id === t.dataset.pago);
     p.c = t.value; S.mem[simple(p.n)] = p.c; listo(); toast(`"${p.n}" irá siempre en ${CATS[p.c][0]}`);
   }
+  if (t.id === 'rtr') { R.tr = t.checked; pintar(); }
+  if (t.id === 'rrep') { R.rep = t.checked; pintar(); }
   if (t.dataset.cq) {
     const c = cuentaDe(t.dataset.cq); if (!c) return;
     c.q = Number(t.value) || 0; recalcular(); listo(); toast(`✂️ ${c.n}: ${textoModo(c).toLowerCase()}`);
@@ -318,5 +406,6 @@ function marcarTiles(a, v, adivina = false) {
 }
 window.addEventListener('hashchange', leerEnlace);
 if (!S.mes) abrirGuia();
+if (aplicarRecurrentes()) guardar();
 pintar();
 leerEnlace();

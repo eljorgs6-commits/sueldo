@@ -35,6 +35,9 @@ function vAjustes() {
     <div class="fijo"><label class="m">Nombre<input id="fx_n" placeholder="Gimnasio" maxlength="30"></label>
       <div class="d">${plata('fx_m', 'Valor al mes', 0)}${dia('fx_d', 'Día de pago', '')}</div>${selPago('aj_fx_q', 0, 'aria-label="Cómo apartarlo"')}
       <button class="p" data-aj="fijo">➕ Agregar pago fijo</button></div></div>
+  <div class="k g"><h2>🔁 Ingresos que se repiten</h2>
+    ${S.recur.map(r => `<div class="f it">${ico((FUENTES[r.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(r.n)}</b><br><span class="m">${pesos(r.m)} · ${r.fr === 'mes' ? `día ${r.d} de cada mes` : `cada quincena (día ${r.d})`}</span></span><button class="chico" data-aj="quitaRec" data-v="${html(r.id)}" aria-label="Quitar ${html(r.n)}">🗑️</button></div>`).join('') || '<p class="m">Para agregar uno: en Hoy toca 💰 Ingreso y activa "Este ingreso se repite".</p>'}</div>
+  <div class="k g"><div class="f">${ico('⚡')}<span style="flex:1"><b>Automatizaciones</b><br><span class="m">Atajos del iPhone, Siri y respaldo en iCloud</span></span></div><button class="p" data-a="ver" data-v="auto">⚡ Ver y configurar</button></div>
   <div class="k g"><h2>🏷️ Mis categorías</h2><p class="m">Crea las tuyas para gastos y para ingresos. También puedes hacerlo con ＋ Agregar en Hoy.</p>
     ${S.cats.map(c => `<div class="f it"><span class="ico" style="--cc:${c.col}">${c.e}</span><span style="flex:1"><b>${html(c.n)}</b><br><span class="m">Gasto · sale de ${NOMBRE_PARTE[c.p]}</span></span><button class="chico" data-aj="quitaCat" data-v="${c.id}" aria-label="Borrar ${html(c.n)}">🗑️</button></div>`).join('')}
     ${S.fuentes.map(f => `<div class="f it"><span class="ico" style="--cc:${f.col}">${f.e}</span><span style="flex:1"><b>${html(f.n)}</b><br><span class="m">Ingreso</span></span><button class="chico" data-aj="quitaFuente" data-v="${f.id}" aria-label="Borrar ${html(f.n)}">🗑️</button></div>`).join('')}
@@ -45,7 +48,7 @@ function vAjustes() {
   <div class="k g"><h2>🧪 Modo prueba</h2><p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
     ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}</div>
   <div class="k g"><h2>🗑️ Empezar de cero</h2><p class="m">Borra tu plan, tus pagos y tus créditos de este navegador. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button></div>
-  <p class="k m">Rinde 6.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m">Rinde 7.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -64,7 +67,7 @@ function guardarPlan() {
 const siguienteQ = () => { const k = mover(actual(), 1); return k.slice(0, 8) + (k.endsWith('1') ? '01' : '16'); };
 function irA(f) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
-  HOY = f; cubrir = null; calHoy(); pintar(); scrollTo(0, 0);
+  HOY = f; cubrir = null; calHoy(); aplicarRecurrentes(); pintar(); scrollTo(0, 0);
   const d = enFecha(f); toast(`🧪 Ahora es ${NOMBRE_DIA[d.getDay()].toLowerCase()} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()}`);
 }
 function entrarPrueba() {
@@ -77,6 +80,7 @@ function salirPrueba() {
   try { d = limpiar(JSON.parse(localStorage.getItem(CLAVE))); } catch {}
   PRUEBA = false; HOY = null; cubrir = null; S = d || vacio(); W = null; vista = 'hoy'; calHoy();
   if (!S.mes) abrirGuia();
+  if (aplicarRecurrentes()) guardar();
   pintar(); scrollTo(0, 0); toast('👋 Volviste a tus datos reales');
 }
 function vPrueba() {
@@ -101,6 +105,10 @@ document.addEventListener('click', e => {
     if (d < 1 || d > 31) return toast('Escribe el día de pago, del 1 al 31');
     const c = { id: uid(), t: 'r', n, m, d, q: Number($('aj_fx_q').value) || 0, faltan: 0, total: 0, tasa: 0, pag: {} };
     marcarViejas(c); S.cuentas.push(c); recalcular(); listo(); toast(`🧾 ${n} agregado a tus pagos fijos`);
+  }
+  if (aj === 'quitaRec') {
+    const r = S.recur.find(x => x.id === v); if (!r || !confirm(`¿Dejar de anotar "${r.n}" automáticamente?\n\nLo que ya se anotó se queda.`)) return;
+    S.recur = S.recur.filter(x => x !== r); listo();
   }
   if (aj === 'quitaFijo') {
     const c = cuentaDe(v); if (!c || !confirm(`¿Quitar ${c.n} de tus pagos fijos?`)) return;
@@ -130,6 +138,7 @@ document.addEventListener('click', e => {
 
 VISTAS.ajustes = ['', vAjustes];
 VISTAS.nueva = ['', vNueva];
+VISTAS.auto = ['', vAuto];
 pintar = () => {
   // Recuerda qué secciones plegables estaban abiertas para no cerrarlas al actualizar
   const abiertas = [...document.querySelectorAll('details[id][open]')].map(d => d.id);

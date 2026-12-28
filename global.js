@@ -41,6 +41,7 @@ function proximos(n) {
     const f = sumar(hoyF(), i);
     if (esPago(f) && !sueldoDe(f)) l.push({ i, t: 'sueldo', n: 'Tu sueldo', m: S.mes / 2, e: '💵' });
     cuentasMes(f.slice(0, 7)).filter(x => x.f === f && !x.pagada).forEach(({ c }) => l.push({ i, t: 'pago', n: c.n, m: c.m, e: emo(c.n, c.t === 'c' ? '💳' : '🧾') }));
+    if (i) S.recur.filter(r => esDiaRec(r, f)).forEach(r => l.push({ i, t: 'ingreso', n: r.n, m: r.m, e: (FUENTES[r.t] || FUENTES.f_otro)[1] }));
   }
   return l;
 }
@@ -62,6 +63,8 @@ function vDia() {
     const t = tengo(), hayR = cuentas.some(x => !x.pagada && x.c.t === 'r'), hayC = cuentas.some(x => !x.pagada && x.c.t === 'c');
     l.push(`<p class="m">Hoy tienes ${[hayR && `${pesos(Math.max(0, t.rec))} en Recibos`, hayC && `${pesos(Math.max(0, t.cred))} en Créditos`].filter(Boolean).join(' y ')}.</p>`);
   }
+  if (n > 0) S.recur.filter(r => esDiaRec(r, f)).forEach(r => l.push(`<div class="f it">${ico((FUENTES[r.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(r.n)}</b><br><span class="m">🔁 Ingreso que se repite</span></span><b>+${pesos(r.m)}</b></div>`));
+  S.trans.filter(x => x.f === f).forEach(x => l.push(`<div class="f it">${ico('↔️')}<span style="flex:1">${html(x.n)}<br><span class="m">Entre tus cuentas (no es gasto)</span></span><b>${pesos(x.m)}</b></div>`));
   ings.forEach(i => l.push(`<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1">${html(i.n)}<br><span class="m">Otro ingreso</span></span><b>+${pesos(i.m)}</b></div>`));
   pagos.forEach(p => l.push(`<div class="f it">${ico(ecat(p.c))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
   if (!l.length) l.push(`<p class="m">${n > 0 ? 'No tienes nada programado este día. 😌' : 'No anotaste pagos este día.'}</p>`);
@@ -125,7 +128,7 @@ function vTodo() {
     ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
-  <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t === 'sueldo' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t === 'sueldo' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
+  <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
   <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
   ${meta.total ? `<div class="k"><div class="f"><h2>${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}</h2><b>${Math.min(100, Math.floor(ah / meta.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div><span class="m">${pesos(ah)} de ${pesos(meta.total)}</span></div>` : ''}`;
 }

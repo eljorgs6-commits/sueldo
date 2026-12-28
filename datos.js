@@ -21,6 +21,8 @@ const DIA = ['comida', 'pasajes', 'ocio', 'ropa', 'otros'], IMPREV = ['imprevist
 // Fuentes de ingreso: [nombre, emoji]. Las que tú creas se guardan en S.fuentes.
 const FUENTES = { f_venta: ['Ventas', '🛍️'], f_extra: ['Trabajo extra', '💼'], f_arriendo: ['Arriendo', '🏠'], f_regalo: ['Regalo', '🎁'], f_devol: ['Devolución', '↩️'], f_otro: ['Otro', '💰'] };
 const BASE = { cats: Object.keys(CATS), fuentes: Object.keys(FUENTES) };
+// Cómo pagaste un gasto
+const METODOS = { efectivo: ['Efectivo', '💵'], debito: ['Débito', '🏦'], credito: ['Crédito', '💳'], billetera: ['Nequi / Daviplata', '📱'] };
 // Mete tus categorías y fuentes propias en las listas de la app
 function cargarCats() {
   for (const k in CATS) if (!BASE.cats.includes(k)) { delete CATS[k]; delete PARTE_CAT[k]; }
@@ -46,14 +48,14 @@ const PALABRAS = {
 };
 
 const CLAVE = 'rinde-v1';
-const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], mem: {} });
+const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], recur: [], trans: [], perfil: { foco: '', fugas: [], registro: '' }, mem: {} });
 const QUIN = /^\d{4}-\d{2}-[12]$/, DIAF = /^\d{4}-\d{2}-\d{2}$/;
 function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
   const N = x => Math.max(0, Number(x) || 0), T = x => String(x ?? ''), r = vacio();
   const color = c => /^#[0-9A-Fa-f]{6}$/.test(c) ? c.toLowerCase() : '#7b55c9';
   r.cats = (Array.isArray(d.cats) ? d.cats : []).filter(c => /^u_\w+$/.test(c?.id)).map(c => ({ id: c.id, n: T(c.n).slice(0, 30) || 'Categoría', e: T(c.e).slice(0, 12) || '🏷️',
-    col: color(c.col), p: ['comida', 'pasajes', 'gustos', 'imprev'].includes(c.p) ? c.p : 'gustos' }));
+    col: color(c.col), p: ['comida', 'pasajes', 'gustos', 'imprev'].includes(c.p) ? c.p : 'gustos', ...(c.k ? { k: T(c.k).slice(0, 300) } : {}) }));
   r.fuentes = (Array.isArray(d.fuentes) ? d.fuentes : []).filter(f => /^f_u\w+$/.test(f?.id)).map(f => ({ id: f.id, n: T(f.n).slice(0, 30) || 'Ingreso', e: T(f.e).slice(0, 12) || '💰', col: color(f.col) }));
   const cat = c => BASE.cats.includes(c) || r.cats.some(x => x.id === c) ? c : 'otros';
   const fuente = f => BASE.fuentes.includes(f) || r.fuentes.some(x => x.id === f) ? f : 'f_otro';
@@ -73,7 +75,12 @@ function limpiar(d) {
     if (x.fin) y.fin = true;
   }
   r.pagos = d.pagos.filter(p => DIAF.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
-    ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}) }));
+    ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}), ...(METODOS[p.mp] ? { mp: p.mp } : {}) }));
+  r.trans = (Array.isArray(d.trans) ? d.trans : []).filter(x => DIAF.test(x.f)).map(x => ({ id: T(x.id), n: T(x.n).slice(0, 60), m: N(x.m), f: x.f }));
+  r.recur = (Array.isArray(d.recur) ? d.recur : []).filter(x => DIAF.test(x.ult)).map(x => ({ id: T(x.id), n: T(x.n).slice(0, 60), m: N(x.m), t: fuente(x.t),
+    dest: ['repartir', 'ahorro', 'gustos', 'imprev'].includes(x.dest) ? x.dest : 'repartir', d: Math.min(31, Math.max(1, N(x.d))), fr: x.fr === 'quin' ? 'quin' : 'mes', ult: x.ult }));
+  const pf = d.perfil || {};
+  r.perfil = { foco: T(pf.foco), fugas: (Array.isArray(pf.fugas) ? pf.fugas : []).map(T).slice(0, 3), registro: T(pf.registro) };
   r.ing = (Array.isArray(d.ing) ? d.ing : []).filter(i => DIAF.test(i.f) && QUIN.test(i.k)).map(i => ({ id: T(i.id), n: T(i.n), m: N(i.m), f: i.f, k: i.k, t: fuente(i.t),
     r: { ahorro: N(i.r?.ahorro), imprev: N(i.r?.imprev), gustos: N(i.r?.gustos) } }));
   for (const [n, c] of Object.entries(d.mem || {})) r.mem[n] = cat(c);
@@ -212,7 +219,7 @@ function leerNombre(t) {
 function clasificar(n) {
   const t = simple(n);
   if (Object.hasOwn(S.mem, t) && CATS[S.mem[t]]) return S.mem[t];
-  const u = S.cats.find(c => t.includes(simple(c.n)));
+  const u = S.cats.find(c => t.includes(simple(c.n)) || (c.k && new RegExp(`\\b(${c.k})`).test(t)));
   if (u) return u.id;
   return Object.keys(PALABRAS).find(c => new RegExp(`\\b(${PALABRAS[c]})s?\\b`).test(t)) || 'otros';
 }
@@ -249,6 +256,12 @@ function consejos() {
   if (caro && creditos().filter(activa).length > 1) add('info', `Si abonas extra, empieza por ${caro.n}`, 'Es el que tiene la tasa más alta, así que ahí ahorras más intereses.');
   const top = DIA.map(c => [c, gasto(r.k, [c])]).sort((a, b) => b[1] - a[1])[0];
   if (r.g && top[1] / r.g > .5) add('info', `${CATS[top[0]][0]} es tu gasto más grande`, `Se lleva el ${Math.round(top[1] / r.g * 100)}% de lo que has gastado esta quincena.`);
+  // Según lo que contestaste en las preguntas iniciales
+  const fugas = S.cats.filter(c => c.k).map(c => [c, gasto(r.k, [c.id])]).filter(x => x[1]);
+  if (fugas.length) add(suma(fugas, x => x[1]) > r.x.plan.dia * .25 ? 'ojo' : 'info', '🕳️ Lo que dijiste que se te va', fugas.map(([c, v]) => `${c.e} ${c.n}: ${pesos(v)}`).join(' · ') + ' esta quincena.');
+  if (S.perfil.foco === 'meta' && !S.meta.total) add('info', 'Ponle nombre y valor a tu meta', 'Dijiste que quieres ahorrar para algo específico. Escríbelo en Ajustes y te digo cuánto te falta.');
+  if (S.perfil.registro === 'auto' && typeof leerPref === 'function' && !leerPref('auto-pago', '') && !leerPref('auto-tarjeta', '')) add('info', 'Arma tus atajos para anotar solo', 'Ve a Ajustes → ⚡ Automatizaciones y sigue los pasos.');
+  if (S.perfil.registro === 'voz' && !S.pagos.length) add('info', 'Dicta tus gastos', 'En el cuadro de registro toca 🎤 y di algo como "almuerzo 15 mil".');
   const diario = fijo / 30;
   if (diario) add('info', 'Tu fondo de imprevistos', fondo() > 0 ? `Tienes ${pesos(fondo())}: te alcanza para unos ${Math.floor(fondo() / diario)} días de gastos. Una buena meta es llegar a 90.` : 'Todavía está en cero. Empieza con lo de esta quincena, aunque parezca poco.');
   return l;
