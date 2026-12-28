@@ -48,7 +48,7 @@ const PALABRAS = {
 };
 
 const CLAVE = 'rinde-v1';
-const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], recur: [], trans: [], perfil: { foco: '', fugas: [], registro: '' }, mem: {} });
+const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, metas: [], cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], recur: [], trans: [], perfil: { foco: '', fugas: [], registro: '' }, mem: {} });
 const QUIN = /^\d{4}-\d{2}-[12]$/, DIAF = /^\d{4}-\d{2}-\d{2}$/;
 function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
@@ -61,7 +61,10 @@ function limpiar(d) {
   const fuente = f => BASE.fuentes.includes(f) || r.fuentes.some(x => x.id === f) ? f : 'f_otro';
   r.mes = N(d.mes); r.comida = N(d.comida); r.pasajes = N(d.pasajes);
   if (Object.hasOwn(MODOS, d.modo)) r.modo = d.modo;
-  r.meta = { n: T(d.meta?.n), total: N(d.meta?.total) };
+  // Metas de ahorro: ya = lo que tenías por fuera de la app, ap = lo que le has abonado de tu ahorro
+  r.metas = Array.isArray(d.metas) ? d.metas.filter(m => m && N(m.total)).map(m => ({ id: T(m.id), n: T(m.n).slice(0, 40) || 'Mi meta', e: T(m.e).slice(0, 12) || '🎯', total: N(m.total),
+    f: DIAF.test(m.f) ? m.f : '', ya: N(m.ya), ap: N(m.ap), ...(m.hecha ? { hecha: T(m.hecha) } : {}), ...(m.mig ? { mig: true } : {}) }))
+    : d.meta?.total ? [{ id: 'm1', n: T(d.meta.n).slice(0, 40) || 'Mi meta', e: '', total: N(d.meta.total), f: '', ya: 0, ap: 0, mig: true }] : [];
   // q: 0 = mitad en cada quincena, 1 = todo en la 1ra, 2 = todo en la 2da
   r.cuentas = d.cuentas.map(c => ({ id: T(c.id), t: c.t === 'c' ? 'c' : 'r', n: T(c.n), m: N(c.m),
     d: Math.min(31, Math.max(1, N(c.d))), q: [1, 2].includes(Number(c.q)) ? Number(c.q) : 0,
@@ -188,6 +191,19 @@ function simular(c, extra) {
   return { n, total };
 }
 
+// ===== Metas =====
+const metasActivas = () => S.metas.filter(m => !m.hecha);
+const tieneMeta = m => m.ya + m.ap;
+// Ahorro que todavía no le has asignado a ninguna meta
+const libreMetas = () => Math.max(0, Math.floor(ahorrado() - suma(metasActivas(), m => m.ap)));
+// Cuántas quincenas quedan hasta la fecha de la meta (contando la actual)
+function quincenasHasta(f) { let k = actual(), n = 1; const fin = quin(f); while (k < fin && n < 200) { k = mover(k, 1); n++; } return n; }
+const cuotaMeta = m => !m.f || tieneMeta(m) >= m.total ? 0 : Math.ceil((m.total - tieneMeta(m)) / quincenasHasta(m.f));
+function plazo(m) {
+  if (!m.f) return ['🌱', 'Sin fecha'];
+  const d = Math.round((new Date(m.f + 'T12:00') - new Date(hoyF() + 'T12:00')) / 864e5);
+  return d < 0 ? ['⏰', 'Ya pasó la fecha'] : d <= 90 ? ['⚡', 'Corto plazo'] : d <= 365 ? ['📆', 'Mediano plazo'] : ['🌱', 'Largo plazo'];
+}
 // Cada parte cuenta apenas la marcas como separada (antes tocaba marcar Ahorro e Imprevistos)
 const separado = x => x.sep || (x.ok ? { ahorro: true, imprev: true } : {});
 const ahorrado = () => suma(Object.values(S.q).filter(x => separado(x).ahorro), x => x.plan.ahorro) - suma(S.pagos.filter(p => p.c === 'ahorro'), p => p.m);
@@ -259,7 +275,11 @@ function consejos() {
   // Según lo que contestaste en las preguntas iniciales
   const fugas = S.cats.filter(c => c.k).map(c => [c, gasto(r.k, [c.id])]).filter(x => x[1]);
   if (fugas.length) add(suma(fugas, x => x[1]) > r.x.plan.dia * .25 ? 'ojo' : 'info', '🕳️ Lo que dijiste que se te va', fugas.map(([c, v]) => `${c.e} ${c.n}: ${pesos(v)}`).join(' · ') + ' esta quincena.');
-  if (S.perfil.foco === 'meta' && !S.meta.total) add('info', 'Ponle nombre y valor a tu meta', 'Dijiste que quieres ahorrar para algo específico. Escríbelo en Ajustes y te digo cuánto te falta.');
+  if (S.perfil.foco === 'meta' && !metasActivas().length) add('info', 'Crea tu primera meta', 'Dijiste que quieres ahorrar para algo específico. En Hoy → 🎯 Tus metas te digo cuánto apartar cada quincena.');
+  const pideMetas = suma(metasActivas(), cuotaMeta), aparta = r.x.plan.ahorro;
+  if (pideMetas && aparta && pideMetas > aparta) add('ojo', 'Tus metas piden más de lo que apartas', `Para llegar a tiempo necesitas ${pesos(pideMetas)} por quincena y tu plan aparta ${pesos(aparta)}. Sube el modo de ahorro, mueve una fecha o abona plata extra.`);
+  const pronto = metasActivas().filter(m => m.f && tieneMeta(m) < m.total && plazo(m)[1] === 'Corto plazo').sort((a, b) => a.f < b.f ? -1 : 1)[0];
+  if (pronto) add('info', `⚡ ${pronto.n}: faltan ${pesos(pronto.total - tieneMeta(pronto))}`, `Aparta ${pesos(cuotaMeta(pronto))} por quincena para tenerla el ${pronto.f.split('-').reverse().join('/')}.`);
   if (S.perfil.registro === 'auto' && typeof leerPref === 'function' && !leerPref('auto-pago', '') && !leerPref('auto-tarjeta', '')) add('info', 'Arma tus atajos para anotar solo', 'Ve a Ajustes → ⚡ Automatizaciones y sigue los pasos.');
   if (S.perfil.registro === 'voz' && !S.pagos.length) add('info', 'Dicta tus gastos', 'En el cuadro de registro toca 🎤 y di algo como "almuerzo 15 mil".');
   const diario = fijo / 30;

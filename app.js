@@ -6,11 +6,15 @@ const conMillones = t => String(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)
 function abrirGuia() {
   const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0, q: c?.q || 0 }; };
   const pf = S.perfil || {};
-  W = { i: 0, d: { foco: pf.foco || '', fugas: [...(pf.fugas || [])], registro: pf.registro || '', mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: { ...S.meta }, arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
+  W = { i: 0, d: { foco: pf.foco || '', fugas: [...(pf.fugas || [])], registro: pf.registro || '', mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: (m => ({ n: m?.n || '', total: m?.total || 0 }))(metasActivas()[0]), arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
 }
 function cerrarGuia() {
   const d = W.d;
-  Object.assign(S, { mes: d.mes, comida: d.comida, pasajes: d.pasajes, modo: d.modo, meta: d.meta, perfil: { foco: d.foco, fugas: d.fugas, registro: d.registro } });
+  Object.assign(S, { mes: d.mes, comida: d.comida, pasajes: d.pasajes, modo: d.modo, perfil: { foco: d.foco, fugas: d.fugas, registro: d.registro } });
+  // La meta de las preguntas iniciales es tu primera meta
+  const m1 = metasActivas()[0];
+  if (d.meta.total && m1) Object.assign(m1, { n: d.meta.n || m1.n, total: d.meta.total, e: emo(d.meta.n || m1.n, '🎯') });
+  else if (d.meta.total) S.metas.push({ id: uid(), n: d.meta.n || 'Mi meta', e: emo(d.meta.n, '🎯'), total: d.meta.total, f: '', ya: 0, ap: 0 });
   // Crea las categorías de lo que dijiste que se te va la plata
   d.fugas.forEach(f => {
     const [n, e, p, col, k] = FUGAS[f];
@@ -105,7 +109,8 @@ function puedo() {
   if (!m) return toast('Escribe también el precio: tenis 180 mil');
   const n = simple(g.n), c = R.cat || clasificar(n), k = actual(), t = tengo(), r = resumen();
   let nombre, libre, total = 0;
-  if (S.meta.n && n.includes(simple(S.meta.n))) { nombre = 'Ahorro'; libre = ahorrado(); }
+  const mt = metasActivas().find(x => n.includes(simple(x.n)));
+  if (mt) { nombre = `tu meta ${mt.n}`; libre = tieneMeta(mt) + libreMetas(); }
   else if (IMPREV.includes(c)) { nombre = 'Imprevistos'; libre = t.imprev; }
   else if (c === 'recibos') { nombre = 'Recibos'; libre = t.rec; }
   else if (c === 'creditos') { nombre = 'Créditos'; libre = t.cred; }
@@ -262,6 +267,44 @@ const ACC = {
     }
     pintar();
   },
+  abrirAbono(v) { abonando = v || null; pintar(); if (v) $('abm')?.focus(); },
+  abonar(v) {
+    const m = S.metas.find(x => x.id === v), a = num($('abm').value), libre = libreMetas(); if (!m) return;
+    if (!a) return toast('Escribe cuánto quieres abonar');
+    if (a > libre) return toast(libre ? `Solo tienes ${pesos(libre)} de ahorro sin asignar` : 'No tienes ahorro sin asignar. Primero marca tu ahorro en "Separa así tu plata"');
+    m.ap += Math.min(a, m.total - tieneMeta(m)); abonando = null; listo();
+    toast(tieneMeta(m) >= m.total ? `🎉 ¡Completaste ${m.n}!` : `🎯 Abonaste ${pesos(a)} a ${m.n}`);
+  },
+  repartirMetas() {
+    let libre = libreMetas(); const act = metasActivas().filter(m => tieneMeta(m) < m.total).sort((a, b) => (a.f || '9') < (b.f || '9') ? -1 : 1), antes = libre;
+    // Primero lo que le toca a cada meta por quincena (la más cercana primero), luego lo que sobre en orden
+    act.filter(m => m.f).forEach(m => { const v = Math.min(libre, cuotaMeta(m)); m.ap += v; libre -= v; });
+    act.forEach(m => { const v = Math.min(libre, m.total - tieneMeta(m)); m.ap += v; libre -= v; });
+    abonando = null; listo(); toast(antes - libre ? `⚡ Repartí ${pesos(antes - libre)} entre tus metas` : 'Tus metas ya están completas');
+  },
+  mplazo(v) { $('mt_f').value = Number(v) ? sumar(hoyF(), Number(v)) : ''; marcarTiles('mplazo', v); },
+  guardarMeta() {
+    const n = $('mt_n').value.trim(), total = num($('mt_v').value), f = $('mt_f').value, ya = num($('mt_ya').value);
+    if (!n || !total) return toast('Escribe para qué es la meta y cuánto cuesta');
+    if (f && f <= hoyF()) return toast('La fecha tiene que ser después de hoy');
+    const m = S.metas.find(x => x.id === metaEdit);
+    if (m) Object.assign(m, { n, total, f, ya, e: emo(n, '🎯') });
+    else S.metas.push({ id: uid(), n, e: emo(n, '🎯'), total, f, ya, ap: 0 });
+    metaEdit = null; listo();
+    const nueva = m || S.metas[S.metas.length - 1], c = cuotaMeta(nueva);
+    toast(`🎯 ${n}: ${c ? `aparta ${pesos(c)} por quincena` : 'meta guardada'}`);
+  },
+  editMeta(v) { metaEdit = v || null; pintar(); if (v) $('dMeta')?.scrollIntoView({ block: 'center' }); },
+  quitaMeta(v) {
+    const m = S.metas.find(x => x.id === v); if (!m || !confirm(`¿Borrar la meta ${m.n}?${m.ap && !m.hecha ? `\n\nLos ${pesos(m.ap)} que le abonaste vuelven a tu ahorro sin asignar.` : ''}`)) return;
+    S.metas = S.metas.filter(x => x !== m); listo();
+  },
+  metaUsada(v) {
+    const m = S.metas.find(x => x.id === v); if (!m) return;
+    if (!confirm(`🎉 ¿Ya usaste la plata de ${m.n}?\n\nSaco ${pesos(m.ap)} de tu ahorro${m.ya ? ` (lo que tenías por fuera, ${pesos(m.ya)}, no lo toco)` : ''}.`)) return;
+    if (m.ap) S.pagos.push({ id: uid(), n: `Meta: ${m.n}`, m: m.ap, c: 'ahorro', f: hoyF() });
+    m.hecha = hoyF(); m.ap = 0; listo(); toast(`🏆 ¡Meta cumplida: ${m.n}!`);
+  },
   rmp(v) { R.mp = R.mp === v ? '' : v; guardarPref('mp', R.mp); marcarTiles('rmp', R.mp); },
   rfr(v) { R.fr = v; pintar(); },
   quitaTrans(v) { if (!confirm('¿Borrar este movimiento?')) return; S.trans = S.trans.filter(x => x.id !== v); listo(); },
@@ -407,5 +450,7 @@ function marcarTiles(a, v, adivina = false) {
 window.addEventListener('hashchange', leerEnlace);
 if (!S.mes) abrirGuia();
 if (aplicarRecurrentes()) guardar();
+// La meta que tenías antes pasa a la lista de metas con lo que ya llevabas ahorrado
+if (S.metas.some(m => m.mig)) { S.metas.forEach(m => { if (m.mig) { m.ap = Math.min(Math.max(0, Math.floor(ahorrado())), m.total); m.e = m.e || emo(m.n, '🎯'); delete m.mig; } }); guardar(); }
 pintar();
 leerEnlace();

@@ -121,7 +121,7 @@ function vTodo() {
   const en = x => !x ? 'Sin fecha' : x.i < 0 ? 'Vencido' : x.i === 0 ? 'Hoy' : x.i === 1 ? 'Mañana' : `En ${x.i} días`;
   const mini = (e, n, v, ir) => `<button class="mini" data-a="ver" data-v="${ir}"><span class="m">${e} ${n}</span><b>${v}</b></button>`;
   const cats = DIA.map(x => [x, gasto(r.k, [x])]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...cats.map(x => x[1]));
-  const ah = Math.max(0, ahorrado()), meta = S.meta;
+  const ah = Math.max(0, ahorrado());
   return `${vTengo(t, filas)}
   <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : ct + '%', 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
     ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('🧾', 'Próximo pago', en(l.find(x => x.t === 'pago')), 'calendario')}
@@ -130,7 +130,7 @@ function vTodo() {
   ${t.hay ? vSaldos(filas) : ''}
   <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
   <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
-  ${meta.total ? `<div class="k"><div class="f"><h2>${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}</h2><b>${Math.min(100, Math.floor(ah / meta.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div><span class="m">${pesos(ah)} de ${pesos(meta.total)}</span></div>` : ''}`;
+  ${metasActivas().length ? `<div class="k"><h2>🎯 Tus metas</h2>${metasActivas().map(m => `<div class="f"><span>${m.e} ${html(m.n)} <span class="m">· ${plazo(m)[1]}</span></span><b>${Math.min(100, Math.floor(tieneMeta(m) / m.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, tieneMeta(m) / m.total * 100)}%;background:#2F8F55"></i></div>`).join('')}</div>` : ''}`;
 }
 
 // Menú nuevo y paleta: cada color viejo pasa a uno de estilos.css

@@ -205,3 +205,11 @@ h1 em{font-style:normal;color:var(--n)}
 .switch input:checked::after{transform:translateX(20px);width:26px;height:26px;border:0;left:3px;top:3px}
 .caja{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--campo);border:1px solid var(--l)}
 .pasos{margin:10px 0 0;padding-left:22px;display:grid;gap:8px;font-size:15px}
+
+/* ===== Metas ===== */
+.meta{display:grid;gap:6px;padding:14px 0;border-top:1px solid var(--l)}
+.plazo{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--b);color:var(--bt)}
+.plazo.corto{background:var(--ojof);color:var(--ojot)}
+.plazo.tarde{background:var(--malf);color:var(--malt)}
+#metas .caja{background:var(--b);border-color:transparent}
+#metas .caja.bien{background:var(--bienf);color:var(--bient)}

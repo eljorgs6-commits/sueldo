@@ -96,7 +96,7 @@ function listaSeparar(x, k) {
     ['comida', 'Comida', d.comida, '🛒 Mercado, almuerzos y domicilios'],
     ['pasajes', 'Pasajes', d.pasajes, '🚕 Para moverte toda la quincena'],
     ['gustos', 'Gustos', d.gustos, '🍿 Salidas, ropa y antojos'],
-    ['ahorro', 'Ahorro', d.ahorro, `🏦 Pásalo a otra cuenta o bolsillo${S.meta.n ? `. Es para: ${S.meta.n} ${emo(S.meta.n, '🎯')}` : ''}`],
+    ['ahorro', 'Ahorro', d.ahorro, `🏦 Pásalo a otra cuenta o bolsillo${metasActivas().length ? `. Es para: ${metasActivas().map(m => `${m.e} ${m.n}`).join(', ')}` : ''}`],
     ['imprev', 'Imprevistos', d.imprev, '🩹 Guárdalo aparte, solo para urgencias']
   ].filter(f => Math.round(f[2]));
 }
@@ -237,7 +237,7 @@ function filasTengo(t) {
     ['Quincenas anteriores', 'Lo que sobró o faltó de comida, pasajes y gustos', t.antes, '#2B6CB0'],
     ['Recibos', nombres(S.cuentas.filter(c => c.t === 'r')), t.rec, '#E07B1A'],
     ['Créditos', nombres(creditos().filter(activa)), t.cred, '#C73E3A'],
-    ['Ahorro', !t.hay || ok ? (S.meta.n || 'Para tus metas') : 'Falta marcar lo de esta quincena', t.ahorro, '#2F8F55'],
+    ['Ahorro', !t.hay || ok ? (metasActivas().map(m => m.n).join(', ') || 'Para tus metas') : 'Falta marcar lo de esta quincena', t.ahorro, '#2F8F55'],
     ['Imprevistos', 'Para urgencias', t.imprev, '#B0357A']
   ].filter(f => Math.round(f[2]) || f[4]);
 }
@@ -257,7 +257,6 @@ function vSaldos(filas) {
 function vHoy() {
   const r = resumen(), hay = !!S.q[r.k], c = consejos()[0], prox = !!S.q[mover(r.k, 1)], t = tengo(), filas = filasTengo(t);
   const viene = S.cuentas.filter(activa).map(x => ({ x, v: vence(x) })).filter(o => o.v.dias <= 20).sort((a, b) => a.v.dias - b.v.dias);
-  const ah = Math.max(0, ahorrado()), meta = S.meta, porMes = planear(S.mes / 2, r.k).ahorro + planear(S.mes / 2, mover(r.k, 1)).ahorro;
   const sueldo = hay && prox ? '' : `<div class="k g"><b>💵 ${hay ? '¿Llegó tu próximo sueldo?' : '¿Ya te pagaron esta quincena?'}</b><label class="m" for="sueldo">¿Cuánto llegó?</label>${dinero('sueldo', S.mes / 2)}
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
@@ -273,9 +272,42 @@ function vHoy() {
   ${t.hay ? vSaldos(filas) : ''}
   ${hay ? vMover() : ''}
   <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
-  <div class="k"><div class="f"><h2>${meta.total ? `${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}` : '🐷 Tu ahorro'}</h2><b>${pesos(ah)}</b></div>${meta.total ? `<div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div>
-    <span class="m">${ah >= meta.total ? '¡Lo lograste! 🏆' : `Faltan ${pesos(meta.total - ah)}${porMes ? `, unos ${Math.ceil((meta.total - ah) / porMes)} meses a este ritmo` : ''}`}</span>` : '<span class="m">Pon una meta en Ajustes para ver cuánto te falta.</span>'}</div>
+  ${vMetas()}
   ${hay ? sueldo : ''}`;
+}
+
+// ===== Metas de ahorro (cortas y largas) =====
+let abonando = null, metaEdit = null;
+const PLAZOS = [[30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año'], [0, 'Sin fecha']];
+function filaMeta(m) {
+  const tiene = tieneMeta(m), pct = Math.min(100, Math.floor(tiene / m.total * 100)), [pe, pt] = plazo(m), cuota = cuotaMeta(m), lista = tiene >= m.total;
+  return `<div class="meta">
+    <div class="f">${ico(m.e, lista ? 'ok' : '')}<span style="flex:1"><b>${html(m.n)}</b><br><span class="plazo ${pt === 'Corto plazo' ? 'corto' : pt === 'Ya pasó la fecha' ? 'tarde' : ''}">${pe} ${pt}</span>${m.f ? ` <span class="m">· ${fecha2(m.f)}</span>` : ''}</span><b class="monto">${pct}%</b></div>
+    <div class="bar"><i style="width:${pct}%;background:#2F8F55"></i></div>
+    <span class="m">${pesos(tiene)} de ${pesos(m.total)}${lista ? '' : cuota ? ` · aparta <b>${pesos(cuota)}</b> por quincena` : ` · faltan ${pesos(m.total - tiene)}`}</span>
+    ${lista ? `<div class="caja bien"><b>🎉 ¡Lo lograste!</b><span>Cuando la uses, márcala y la saco de tu ahorro.</span><button class="p" data-a="metaUsada" data-v="${html(m.id)}">✅ Ya la usé</button></div>`
+    : abonando === m.id ? `<div class="f">${dinero('abm', 0, String(miles(Math.min(libreMetas(), m.total - tiene) || 50000)))}<button class="p chico" data-a="abonar" data-v="${html(m.id)}">Abonar</button><button class="chico" data-a="abrirAbono" data-v="">✕</button></div>
+      <span class="m">Tienes ${pesos(libreMetas())} de ahorro sin asignar.</span>`
+    : `<div class="f" style="justify-content:flex-start"><button class="chico" data-a="abrirAbono" data-v="${html(m.id)}">➕ Abonar</button><button class="chico" data-a="editMeta" data-v="${html(m.id)}" aria-label="Editar">✏️</button><button class="chico" data-a="quitaMeta" data-v="${html(m.id)}" aria-label="Borrar">🗑️</button></div>`}
+  </div>`;
+}
+function vMetas() {
+  const act = metasActivas().sort((a, b) => (a.f || '9') < (b.f || '9') ? -1 : 1), hechas = S.metas.filter(m => m.hecha), ah = Math.max(0, ahorrado()), libre = libreMetas();
+  const e = metaEdit ? S.metas.find(m => m.id === metaEdit) : null, sobre = suma(act, m => m.ap) - ah;
+  return `<div class="k g" id="metas"><div class="f"><h2>🎯 Tus metas</h2><span class="pill">🐷 ${pesos(ah)} ahorrado</span></div>
+    ${act.length && libre >= 1000 ? `<div class="caja"><span>Tienes <b>${pesos(libre)}</b> de ahorro sin asignar a ninguna meta.</span><button class="p" data-a="repartirMetas">⚡ Repartir entre mis metas</button></div>` : ''}
+    ${sobre > 1000 ? `<p class="m">⚠️ Tus metas tienen ${pesos(sobre)} más de lo que hay en tu ahorro (sacaste plata del ahorro). Revisa los abonos.</p>` : ''}
+    ${act.map(filaMeta).join('') || '<p class="m">Ponte metas cortas (un celular, un regalo, el SOAT) y largas (un viaje, la cuota inicial). Te digo cuánto apartar cada quincena para llegar a tiempo.</p>'}
+    <details id="dMeta" ${e ? 'open' : ''}><summary><b>${e ? '✏️ Editar meta' : '＋ Nueva meta'}</b></summary><div class="g" style="margin-top:12px">
+      <label class="m">¿Para qué?<input id="mt_n" placeholder="Celular nuevo" maxlength="40" value="${html(e?.n || '')}"></label>
+      <label class="m">¿Cuánto cuesta?${dinero('mt_v', e?.total || 0, '1.200.000')}</label>
+      <span class="m">¿Para cuándo la quieres?</span><div class="chips">${PLAZOS.map(([d, t]) => `<button data-a="mplazo" data-v="${d}">${t}</button>`).join('')}</div>
+      <input type="date" id="mt_f" value="${e?.f || ''}" aria-label="Fecha de la meta">
+      <label class="m">¿Ya tienes algo guardado para esto por fuera? (opcional)${dinero('mt_ya', e?.ya || 0)}</label>
+      <button class="p" data-a="guardarMeta">${e ? '💾 Guardar cambios' : '🎯 Crear meta'}</button>${e ? '<button data-a="editMeta" data-v="">Cancelar</button>' : ''}
+    </div></details>
+    ${hechas.length ? `<details id="dHechas"><summary><b>🏆 Metas cumplidas (${hechas.length})</b></summary>${hechas.map(m => `<div class="f it">${ico(m.e, 'ok')}<span style="flex:1"><b>${html(m.n)}</b><br><span class="m">${pesos(m.total)} · ${fecha2(m.hecha)}</span></span><button class="chico" data-a="quitaMeta" data-v="${html(m.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}</details>` : ''}
+  </div>`;
 }
 
 function textoSim(c, extra) {

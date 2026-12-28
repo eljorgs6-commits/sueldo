@@ -28,7 +28,7 @@ function vAjustes() {
     ${fijo('arriendo', '🏠 Arriendo')}${fijo('servicios', '💡 Servicios')}${fijo('otros', '📦 Otros fijos')}
     <div class="d">${plata('comida', '🍽️ Comida', S.comida)}${plata('pasajes', '🚌 Pasajes', S.pasajes)}</div>
     <label class="m">🐷 Qué tan fuerte ahorro<br><select id="aj_modo" style="width:100%">${Object.entries(MODOS).map(([k, m]) => `<option value="${k}" ${k === S.modo ? 'selected' : ''}>${m[0]}: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</option>`).join('')}</select></label>
-    <div class="d"><label class="m">🎯 Mi meta<input id="aj_meta" placeholder="Viaje" value="${html(S.meta.n)}"></label>${plata('metam', '¿Cuánto necesito?', S.meta.total)}</div>
+    <p class="m">🎯 Tus metas de ahorro se manejan en Hoy → Tus metas.</p>
     <button class="p" data-aj="plan">Guardar mi plan</button><button data-a="guia">Volver a hacer las preguntas</button></div>
   <div class="k g"><h2>🧾 Otros pagos fijos</h2><p class="m">Gimnasio, Netflix, plan del celular, cuota de algo… Se apartan igual que el arriendo.</p>
     ${S.cuentas.filter(c => c.t === 'r' && !NOMBRES[c.id]).map(c => `<div class="f it">${ico(emo(c.n, '🧾'))}<span style="flex:1"><b>${html(c.n)}</b><br><span class="m">${pesos(c.m)} al mes · día ${c.d} · ${textoModo(c)}</span></span><button class="chico" data-aj="quitaFijo" data-v="${html(c.id)}" aria-label="Quitar ${html(c.n)}">🗑️</button></div>`).join('')}
@@ -48,7 +48,7 @@ function vAjustes() {
   <div class="k g"><h2>🧪 Modo prueba</h2><p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
     ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}</div>
   <div class="k g"><h2>🗑️ Empezar de cero</h2><p class="m">Borra tu plan, tus pagos y tus créditos de este navegador. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button></div>
-  <p class="k m">Rinde 7.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m">Rinde 8.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -57,7 +57,7 @@ function guardarPlan() {
   if (dias[0] < 1 || dias[1] > 31 || dias[0] === dias[1]) return toast('Escribe dos días de pago distintos, del 1 al 31');
   for (const id in NOMBRES) if (v(id) && (v(id + '_d') < 1 || v(id + '_d') > 31)) return toast(`Revisa el día de pago de ${NOMBRES[id]}`);
   abrirGuia();
-  Object.assign(W.d, { mes: v('mes'), comida: v('comida'), pasajes: v('pasajes'), modo: $('aj_modo').value, meta: { n: $('aj_meta').value.trim(), total: v('metam') } });
+  Object.assign(W.d, { mes: v('mes'), comida: v('comida'), pasajes: v('pasajes'), modo: $('aj_modo').value });
   for (const id in NOMBRES) W.d[id] = { m: v(id), d: v(id + '_d'), q: Number($('aj_' + id + '_q').value) || 0 };
   S.dias = dias;
   cerrarGuia(); toast('✅ Plan guardado');
