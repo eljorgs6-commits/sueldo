@@ -94,7 +94,9 @@ function atender() {
   recibir(quin(fecha(d)), leerMonto(conMillones(h[2])));
 }
 function leerEnlace() {
-  const h = location.hash.match(/^#(pago|sueldo|tarjeta|ingreso|puedo)=([\s\S]+)$/); if (!h) return;
+  const h = location.hash.match(/^#(pago|sueldo|tarjeta|ingreso|puedo|abrir)=([\s\S]+)$/); if (!h) return;
+  // Accesos rápidos del ícono en Android (#abrir=gasto, ingreso, puedo o calendario)
+  if (h[1] === 'abrir') { history.replaceState(null, '', location.pathname); return S.mes && abrirAcceso(h[2]); }
   try { h[2] = decodeURIComponent(h[2]); } catch {}
   if (!PRUEBA) guardarPref('auto-' + h[1], hoyF());
   if (h[1] === 'tarjeta') h[1] = 'pago';
@@ -423,17 +425,21 @@ Object.assign(ACC, {
     try { await navigator.clipboard.writeText(t); toast('🔒 Copiado. Guárdalo en Notas'); }
     catch { $('datos').value = t; $('datos').select(); toast('Copia el texto del cuadro'); }
   },
-  restaurar() {
-    let d = null;
-    try { d = limpiar(JSON.parse($('datos').value)); } catch {}
-    if (!d) return toast('Ese respaldo no es válido');
-    if (!confirm('Esto reemplaza tus datos actuales. ¿Continuar?')) return;
-    S = d;
-    // Si restauras desde la primera pregunta, salta directo a tus datos
-    if (S.mes && W) { W = null; hoja = null; vista = 'hoy'; }
-    listo(); toast('✅ Datos recuperados');
-  }
+  restaurar() { restaurarDesde($('datos').value); }
 });
+// Recupera los datos desde un respaldo (texto pegado o archivo)
+function restaurarDesde(txt) {
+  let d = null;
+  try { d = limpiar(JSON.parse(String(txt).trim())); } catch {}
+  if (!d) return toast('Ese respaldo no es válido');
+  if (!confirm('Esto reemplaza tus datos actuales. ¿Continuar?')) return;
+  S = d;
+  // Si restauras desde la primera pregunta, salta directo a tus datos
+  if (S.mes && W) { W = null; vista = 'hoy'; }
+  if (hoja?.tipo === 'restaurar') hoja = null;
+  if (!PRUEBA) guardarPref('respaldo', leerPref('respaldo', '') || hoyF());
+  listo(); toast('✅ Datos recuperados');
+}
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) ACC[b.dataset.a](b.dataset.v); });
 document.addEventListener('keydown', e => {

@@ -114,8 +114,8 @@ function vSeparar() {
       <button class="chico" data-a="desmarcar" data-v="${html(id)}" aria-label="Desmarcar ${html(n)}">✏️</button></div>`
     : `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}">` : ico(e || emo(n))}
       <span style="flex:1"><b>${hay ? (e || emo(n)) + ' ' : ''}${html(n)}</b><br><span class="m">${html(nota)}</span></span><b class="monto">${pesos(m)}</b></label>`).join('');
-  if (hay && !Math.round(falta)) return `<details class="k bien"><summary><b>🎉 Ya separaste todo. ¡Bien hecho!</b></summary>${filas}</details>`;
-  return `<div class="k"><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : ''}</div>
+  if (hay && !Math.round(falta)) return `<details class="k bien" id="separar"><summary><b>🎉 Ya separaste todo. ¡Bien hecho!</b></summary>${filas}</details>`;
+  return `<div class="k" id="separar"><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : ''}</div>
     <p class="m">${hay ? `Marca cada una cuando la separes. Te falta separar <b>${pesos(falta)}</b>.` : `De ${pesos(S.mes / 2)} que te llegan en la quincena:`}</p>${filas}</div>`;
 }
 const marcarSep = (id, v) => {
@@ -193,13 +193,14 @@ function vRegistro() {
 
 // ===== Pantalla para crear una categoría propia =====
 const ICONOS = {
-  Comida: '🍔 hamburguesa comida rapida|🍕 pizza|🌮 taco mexicana|🍣 sushi|🍝 pasta|🥗 ensalada saludable|🍗 pollo|🍰 postre torta|🍜 sopa|🥘 almuerzo corrientazo|🍟 papas|🍩 dona|🥐 pan panaderia|🍎 fruta|🧁 ponque|☕ cafe tinto|🧃 jugo|🍺 cerveza|🍷 vino trago|🛒 mercado supermercado|🍽️ restaurante comida|🥩 carne|🍳 desayuno|🍦 helado',
+  Comida: '🍔 hamburguesa comida rapida|🍕 pizza|🌮 taco mexicana|🍣 sushi|🍝 pasta|🥗 ensalada saludable|🍗 pollo|🍰 postre torta|🍜 sopa|🥘 almuerzo corrientazo|🍟 papas|🍩 dona|🥐 pan panaderia|🍎 fruta|🧁 ponque|☕ cafe tinto|🧃 jugo|🍺 cerveza|🍷 vino trago|🛒 mercado supermercado|🍽️ restaurante comida|🥩 carne|🍳 desayuno|🍦 helado|🍞 pan|🥤 gaseosa bebida|🧋 te bubble|🍫 chocolate dulces|🍪 galletas mecato|🥑 aguacate verduras|🍌 banano|🥛 leche|🧀 queso|🍲 sopa casera',
   Transporte: '🚗 carro|🚌 bus|🚇 metro transmilenio|🚕 taxi uber didi|🛵 domicilio moto|🏍️ moto|🚲 bicicleta cicla|✈️ avion vuelo viaje|🚆 tren|⛽ gasolina tanqueo|🅿️ parqueadero|🛣️ peaje|🔧 taller mecanico|🛞 llanta',
-  Hogar: '🏠 casa arriendo|💡 luz energia|💧 agua|🔥 gas|📶 internet wifi|📱 celular plan|🧹 aseo limpieza|🛋️ muebles|🧺 lavanderia ropa|🔨 arreglos herramienta|🪴 plantas|🐶 perro mascota|🐱 gato mascota|👶 bebe pañales|🧒 niños hijos colegio|🔑 administracion',
-  Salud: '💊 drogueria medicina farmacia|🏥 medico hospital eps|🦷 odontologo dientes|👓 gafas optica|💪 gimnasio gym|🧴 cuidado personal crema|💇 peluqueria barberia corte|💅 uñas belleza|🧘 yoga bienestar|🩺 cita medica|🧠 terapia psicologo',
-  Ocio: '🎬 cine pelicula|📺 netflix streaming television|🎵 musica spotify|🎮 videojuegos juegos|🎉 fiesta rumba|🍻 salida bar amigos|⚽ futbol deporte|🎟️ concierto evento boleta|📚 libros|🎨 arte|🏖️ playa vacaciones paseo|🎁 regalo|❤️ pareja novia novio cita|🎂 cumpleaños|🎲 apuestas loteria',
+  Hogar: '🏠 casa arriendo|💡 luz energia|💧 agua|🔥 gas|📶 internet wifi|📱 celular plan|🧹 aseo limpieza|🛋️ muebles|🧺 lavanderia ropa|🔨 arreglos herramienta|🪴 plantas|🐶 perro mascota|🐱 gato mascota|👶 bebe pañales|🧒 niños hijos colegio|🔑 administracion|🚿 ducha agua caliente|🔌 energia enchufe|📞 telefono fijo|🌐 internet hogar|🔋 bateria cargador|🛠️ mantenimiento reparacion|🍼 tetero bebe|🐾 mascota veterinario|🐟 pecera peces',
+  Salud: '💊 drogueria medicina farmacia|🏥 medico hospital eps|🦷 odontologo dientes|👓 gafas optica|💪 gimnasio gym|🧴 cuidado personal crema|💇 peluqueria barberia corte|💅 uñas belleza|🧘 yoga bienestar|🩺 cita medica|🧠 terapia psicologo|🏋️ pesas gimnasio|🏊 natacion piscina|💉 vacuna examen',
+  Ocio: '🎬 cine pelicula|📺 netflix streaming television|🎵 musica spotify|🎮 videojuegos juegos|🎉 fiesta rumba|🍻 salida bar amigos|⚽ futbol deporte|🎟️ concierto evento boleta|📚 libros|🎨 arte|🏖️ playa vacaciones paseo|🎁 regalo|❤️ pareja novia novio cita|🎂 cumpleaños|🎲 apuestas loteria|🎸 guitarra clases musica|🎳 bolos|🎈 cumpleanos fiesta niños|💐 flores detalle|💍 aniversario joya|🏨 hotel hospedaje|🧳 maleta viaje|🗺️ turismo tour|🥂 celebracion brindis|🍸 coctel discoteca|🎾 raqueta',
   Compras: '👕 ropa camiseta|👟 tenis zapatos|👜 bolso cartera|⌚ reloj|💻 computador portatil|🎧 audifonos tecnologia|🛍️ compras tienda|💄 maquillaje|🕶️ gafas accesorios|📦 pedido paquete envio|🧸 juguetes|🏷️ etiqueta otro',
-  Plata: '💼 trabajo salario sueldo|💰 plata ingreso|💵 efectivo|💳 tarjeta credito|🏦 banco|🐷 ahorro alcancia|📈 inversion|🧾 recibo factura|🎓 estudio universidad curso|🤝 prestamo deuda|↩️ devolucion reembolso|⭐ favorito|📌 pendiente|🏪 negocio emprendimiento|🚚 importacion proveedor'
+  Plata: '💼 trabajo salario sueldo|💰 plata ingreso|💵 efectivo|💳 tarjeta credito|🏦 banco|🐷 ahorro alcancia|📈 inversion|🧾 recibo factura|🎓 estudio universidad curso|🤝 prestamo deuda|↩️ devolucion reembolso|⭐ favorito|📌 pendiente|🏪 negocio emprendimiento|🚚 importacion proveedor|🏧 cajero retiro|🪙 monedas sencillo|🧮 cuentas contabilidad|📉 perdida baja',
+  Estudio: '🏫 colegio pension|🎒 utiles escolares|📖 libros cursos|🎓 universidad matricula|✏️ papeleria'
 };
 const LISTA_ICONOS = Object.entries(ICONOS).flatMap(([g, t]) => t.split('|').map(x => { const [e, ...k] = x.split(' '); return [e, g, k.join(' ')]; }));
 // En minúscula para que la paleta de estilos.css no los cambie
@@ -280,7 +281,9 @@ function vHoy() {
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
   const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
-  return `${vTengo(t, filas, true)}
+  return `${vEmpezar()}
+  ${vTengo(t, filas, true)}
+  ${vAvisoRespaldo()}
   ${extraHoy()}
   ${vCubrir()}
   ${sinPerfil}
@@ -366,30 +369,87 @@ function vMetodos(k) {
 }
 
 // ===== Automatizaciones: atajos del iPhone =====
+// Cada tarjeta trae: qué hace, el enlace para copiar, pasos de a uno con los nombres exactos del iPhone,
+// un dibujo de cómo debe quedar el atajo, cómo probarlo y qué hacer si no funciona.
+const RINDE_URL = () => location.origin + location.pathname;
+const usadoHace = k => { const f = leerPref(k, ''); if (!f) return null; const n = Math.round((enFechaV(hoyF()) - enFechaV(f)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
+// Botón para copiar el enlace, con el enlace a la vista para revisar que quedó bien pegado
+const copiarEnlace = (u, txt = 'Copiar enlace') => `<span class="copia"><button class="chico p" data-a="copiarTxt" data-v="${html(u)}">📋 ${txt}</button><code>${html(u.replace(/^https?:\/\//, ''))}</code></span>`;
+// Dibujo de cómo debe quedar el atajo (bloques como en la app Atajos)
+const asiQueda = (titulo, bloques) => `<div class="asi"><span class="m"><b>${titulo}</b></span>${bloques.map(([e, n, det], i) => `${i ? '<i class="flecha-b">↓</i>' : ''}<div class="b">${ico(e)}<span><b>${n}</b>${det ? `<br><span class="m">${det}</span>` : ''}</span></div>`).join('')}</div>`;
+function tarjetaAuto({ e, t, hace, clave, antes = '', pasos, queda, prueba, falla }) {
+  const u = clave && usadoHace(clave);
+  return `<div class="k g auto-t"><div class="f">${ico(e, u ? 'ok' : '')}<span style="flex:1"><b>${t}</b><br><span class="m">${!clave ? 'Se arma una sola vez' : u ? `✅ Funcionando · último uso ${u}` : '⚪ Sin activar'}</span></span></div>
+    <p class="m">${hace}</p>
+    <details id="d_${clave || t.length}"><summary><b>Cómo armarlo, paso a paso</b></summary>${antes}
+      <ol class="pasos">${pasos.map(p => `<li>${p}</li>`).join('')}</ol>${queda || ''}
+      ${prueba ? `<p class="m"><b>🧪 Pruébalo:</b> ${prueba}</p>` : ''}${falla ? `<details class="falla"><summary class="m">¿No funciona?</summary><ul class="pasos">${falla.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}</details></div>`;
+}
+// Pasos comunes de "Oye Siri, ___": un atajo con nombre que pregunta y abre Rinde
+function pasosSiri(nombre, pedir, enlace) {
+  const dictar = pedir === 'dictar';
+  return [
+    `Toca este botón: ${copiarEnlace(enlace)} Queda copiado para pegarlo en el paso 6.`,
+    `Abre la app <b>Atajos</b> (ícono de cuadritos de colores). Abajo toca <b>Atajos</b> y luego el <b>＋</b> de arriba a la derecha. Si te sale "Describe un atajo", elige crearlo en blanco.`,
+    `Arriba toca el nombre ("Nuevo atajo") → <b>Renombrar</b> → escribe <b>${nombre}</b>. Ese es el nombre que le dirás a Siri.`,
+    dictar ? `Toca <b>Buscar acciones</b>, escribe <b>dictar</b> y toca <b>Dictar texto</b>. Toca la flechita <b>›</b> del bloque y pon <b>Idioma: Español</b> y <b>Dejar de escuchar: Tras una pausa</b>.`
+      : `Toca <b>Buscar acciones</b>, escribe <b>solicitar</b> y toca <b>Solicitar entrada</b>. Donde dice "Pregunta" escribe: <b>${pedir}</b>.`,
+    `Busca <b>codificar</b> y toca <b>Codificar URL</b>. Debe quedar con la palabra azul <b>${dictar ? 'Texto dictado' : 'Entrada proporcionada'}</b> (si dice otra cosa, tócala y elige esa).`,
+    `Busca <b>abrir url</b> y toca <b>Abrir URL</b>. Toca el campo azul <b>URL</b>, borra lo que tenga y <b>pega</b> el enlace (deja presionado → Pegar). Justo después, sin espacio, toca en la barra de arriba del teclado la variable azul <b>URL codificada</b> (en algunos iPhone dice <b>Texto codificado</b>).`,
+    `Toca <b>OK</b> (o la ✕) arriba para guardar. Listo.`
+  ];
+}
 function vAuto() {
-  const url = location.origin + location.pathname, cuando = k => { const f = leerPref(k, ''); if (!f) return null; const n = Math.round((enFechaV(hoyF()) - enFechaV(f)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`; };
-  const tarjeta = (e, t, desc, clave, pasos, copiar) => {
-    const u = clave && cuando(clave);
-    return `<div class="k g"><div class="f">${ico(e, u ? 'ok' : '')}<span style="flex:1"><b>${t}</b><br><span class="m">${!clave ? '⏰ Se arma una sola vez' : u ? `✅ Funcionando · último uso ${u}` : '⚪ Sin activar'}</span></span></div>
-      <p class="m">${desc}</p>${copiar ? `<button data-a="copiarTxt" data-v="${html(copiar)}">📋 Copiar enlace para el atajo</button>` : ''}
-      <details id="d_${clave}"><summary><b>Cómo armarlo</b></summary><ol class="pasos">${pasos.map(p => `<li>${p}</li>`).join('')}</ol></details></div>`;
-  };
-  return `<div class="h"><div class="f"><button class="redondo" data-a="ver" data-v="ajustes" aria-label="Volver">‹</button><b style="font-size:22px;flex:1">⚡ Automatizaciones</b></div><p class="m" style="margin-top:8px">Atajos del iPhone para que anotar te tome segundos. Se arman una sola vez en la app <b>Atajos</b>.</p></div>
-  ${tarjeta('🗣️', 'Oye Siri, pago', 'Dices "Oye Siri, pago" y luego "arriendo un millón doscientos mil" o "almuerzo quince mil". Rinde entiende el valor (en números o en palabras), lo pone en su categoría y descuenta de lo que te queda. Si es un pago fijo o un crédito, lo marca como pagado.', 'auto-pago',
-    ['Abre la app <b>Atajos</b> y toca <b>＋</b>. Ponle de nombre <b>Pago</b> (así lo llamas con Siri).', 'Agrega la acción <b>Dictar texto</b> (idioma: Español). Siri te escucha apenas abres el atajo.', 'Agrega <b>Codificar URL</b> y deja que use el <i>Texto dictado</i>.', 'Agrega <b>Texto</b>: pega el enlace copiado y, al final, pon la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b> (usa el Texto anterior). Prueba: "Oye Siri, pago" → "taxi doce mil".', 'Si prefieres escribir en vez de hablar, cambia <b>Dictar texto</b> por <b>Solicitar entrada</b>.'], url + '#pago=')}
-  ${tarjeta('🤔', 'Oye Siri, ¿puedo?', 'Le dices "Oye Siri, puedo" y luego "tenis 180 mil". Rinde abre y te responde si te alcanza, sin pasarte.', 'auto-puedo',
-    ['Crea un atajo nuevo y ponle de nombre <b>Puedo</b> (así lo llamas con Siri).', 'Agrega <b>Solicitar entrada</b> con la pregunta: ¿Qué quieres comprar?', 'Agrega <b>Codificar URL</b> con la entrada.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#puedo=')}
-  ${tarjeta('💰', 'Oye Siri, ingreso', 'Le dices "Oye Siri, ingreso" y luego "venta 80 mil". Queda anotado como otro ingreso de la quincena.', 'auto-ingreso',
-    ['Igual que el de <b>Puedo</b>, pero ponle de nombre <b>Ingreso</b> y pregunta: ¿Qué te entró?', 'En el paso del <b>Texto</b> usa el enlace de este cuadro.'], url + '#ingreso=')}
-  ${tarjeta('💵', 'Sueldo automático', 'Cuando tu banco te avisa que llegó la nómina, Rinde registra el sueldo solo.', 'auto-sueldo',
-    ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Notificación</b> (iOS 27).', 'Elige la app de tu banco y que el mensaje contenga <b>nómina</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Codificar URL</b> con el texto de la notificación.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#sueldo=')}
-  ${tarjeta('💳', 'Compras con tarjeta', 'Cuando el banco te avisa una compra con tu tarjeta, Rinde la anota sola.', 'auto-tarjeta',
-    ['Igual que el del sueldo, pero el mensaje debe contener <b>compraste</b> (o la palabra que use tu banco).', 'En el paso del <b>Texto</b> usa el enlace de este cuadro.', 'Si ya lo armaste con #pago= también funciona; solo que aquí saldría como Gasto.'], url + '#tarjeta=')}
-  ${tarjeta('⏰', 'Recordatorio diario', 'Todas las noches te pregunta qué gastaste hoy. Respondes ahí mismo y queda anotado en Rinde.', null,
-    ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Hora del día</b>. Elige la hora (por ejemplo 9:00 p.m.) y <b>Diariamente</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Solicitar entrada</b> con la pregunta: 📝 ¿Qué gastaste hoy? (ej: almuerzo 15 mil)', 'Agrega <b>Codificar URL</b> con la entrada.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>. Si un día no gastaste nada, solo cancela la pregunta.'], url + '#pago=')}
-  ${tarjeta('🔒', 'Respaldo en iCloud', 'Guarda una copia de tus datos en iCloud Drive, por si Safari borra la página.', 'respaldo',
-    ['En Rinde toca <b>Copiar mis datos</b> (Ajustes).', 'En <b>Atajos</b> crea uno con: <b>Obtener portapapeles</b> → <b>Formatear fecha</b> → <b>Definir nombre</b> (Rinde + fecha).', 'Agrega <b>Guardar archivo</b> en iCloud Drive / Rinde.'], '')}
-  ${navigator.standalone ? '' : `<div class="k g">${ico('📲')}<b>Pon Rinde en tu pantalla de inicio</b><p class="m">En Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Se abre como una app, con su ícono, y Safari no borra tus datos.</p><p class="m">⚠️ La app de inicio guarda sus datos aparte: antes toca <b>Copiar mis datos</b> en Ajustes y, al abrirla, pégalos en "Restaurar".</p></div>`}`;
+  if (ANDROID) return vAutoAndroid();
+  const url = RINDE_URL();
+  const bloquesSiri = (dictar, h) => [[dictar ? '🎤' : '📝', dictar ? 'Dictar texto' : 'Solicitar entrada', dictar ? 'Español · tras una pausa' : 'Pregunta tu frase'], ['🔗', 'Codificar URL', dictar ? 'Texto dictado' : 'Entrada proporcionada'], ['🧭', 'Abrir URL', `${url.replace(/^https?:\/\//, '')}#${h}= + URL codificada`]];
+  const fallaSiri = ['Revisa que el atajo se llame exactamente como lo dices (sin tilde ni signos raros).', 'Abre el atajo y mira que en <b>Abrir URL</b> esté el enlace completo y pegada al final la variable azul. Sin espacio entre los dos.', 'Si Rinde abre pero no anota nada, vuelve a copiar el enlace con el botón y pégalo de nuevo.', 'La primera vez el iPhone pregunta si dejas abrir Rinde: toca <b>Permitir siempre</b>.'];
+  const notif = (palabra, ejemplo, enlace) => [
+    `Toca este botón: ${copiarEnlace(enlace)}`,
+    `Abre <b>Atajos</b> y abajo toca <b>Automatización</b> → <b>＋</b> (o <b>Nueva automatización</b>).`,
+    `Elige <b>Notificación</b>. En <b>App</b> elige la app de tu banco. En el texto del mensaje pon <b>Contiene</b>: <b>${palabra}</b>.`,
+    `Marca <b>Ejecutar inmediatamente</b> (y apaga "Notificar al ejecutar" si quieres). Toca <b>Siguiente</b> → <b>Nuevo atajo en blanco</b>.`,
+    `Busca <b>codificar</b> y toca <b>Codificar URL</b>. Toca la palabra azul y elige <b>Entrada del atajo</b> (o <b>Notificación</b>). Si te deja escoger qué parte, elige el <b>texto</b> o <b>cuerpo</b> del aviso.`,
+    `Busca <b>abrir url</b> y toca <b>Abrir URL</b>. En el campo azul <b>pega</b> el enlace y justo después toca la variable <b>URL codificada</b>.`,
+    `Toca <b>Listo</b>. Desde ahora, cuando llegue un aviso como "${ejemplo}", Rinde se abre y lo anota.`
+  ];
+  const bloquesNotif = (h, palabra) => [['🔔', 'Al recibir notificación', `De tu banco · contiene "${palabra}"`], ['🔗', 'Codificar URL', 'Cuerpo de la notificación'], ['🧭', 'Abrir URL', `${url.replace(/^https?:\/\//, '')}#${h}= + URL codificada`]];
+  const fallaNotif = ['Mira un aviso real de tu banco y usa una palabra que siempre traiga (por ejemplo <b>compra</b>, <b>pago</b> o <b>nómina</b>).', 'Revisa que las notificaciones del banco estén activadas en Ajustes del iPhone.', 'El iPhone a veces se salta algún aviso. Si una compra no quedó, anótala a mano con ＋.', '¿Tu banco manda <b>SMS</b>? Elige <b>Mensaje</b> en vez de Notificación, pon que contenga la palabra, y en Codificar URL elige el <b>Mensaje</b> → <b>Contenido</b>.', 'Necesitas iOS 27 o más nuevo (Ajustes → General → Información).'];
+  return `<div class="h"><div class="f"><button class="redondo" data-a="ver" data-v="ajustes" aria-label="Volver">‹</button><b style="font-size:22px;flex:1">⚡ Automatizaciones</b></div><p class="m" style="margin-top:8px">Se arman <b>una sola vez</b> en la app <b>Atajos</b> del iPhone. Abre una, sigue los pasos en orden y al final pruébala.</p></div>
+  <div class="k g info"><b>💡 Antes de empezar</b><span class="m">Ten Rinde y Atajos a la mano: cada tarjeta tiene un botón <b>📋 Copiar enlace</b>. Lo copias aquí, vas a Atajos y lo pegas donde dicen los pasos.</span></div>
+  ${tarjetaAuto({ e: '🗣️', t: 'Oye Siri, pago', clave: 'auto-pago',
+    hace: 'Dices <b>"Oye Siri, pago"</b> y luego, por ejemplo, <b>"almuerzo quince mil"</b> o <b>"arriendo un millón doscientos mil"</b>. Rinde entiende el valor, lo pone en su categoría y lo descuenta. Si es un pago fijo o un crédito, lo marca como pagado.',
+    pasos: pasosSiri('Pago', 'dictar', url + '#pago='), queda: asiQueda('Así debe quedar tu atajo "Pago":', bloquesSiri(true, 'pago')),
+    prueba: 'di "Oye Siri, pago", espera a que te escuche y di "taxi doce mil". Rinde debe abrir mostrando "Anotado".', falla: fallaSiri })}
+  ${tarjetaAuto({ e: '🤔', t: 'Oye Siri, ¿puedo?', clave: 'auto-puedo',
+    hace: 'Dices <b>"Oye Siri, puedo"</b> y luego <b>"tenis 180 mil"</b>. Rinde te responde si te alcanza sin pasarte. No anota nada.',
+    pasos: pasosSiri('Puedo', 'dictar', url + '#puedo='), queda: asiQueda('Así debe quedar tu atajo "Puedo":', bloquesSiri(true, 'puedo')),
+    prueba: 'di "Oye Siri, puedo" y luego "pizza 40 mil".', falla: fallaSiri })}
+  ${tarjetaAuto({ e: '💰', t: 'Oye Siri, ingreso', clave: 'auto-ingreso',
+    hace: 'Dices <b>"Oye Siri, ingreso"</b> y luego <b>"venta 80 mil"</b>. Queda anotado como otro ingreso de la quincena.',
+    pasos: pasosSiri('Ingreso', 'dictar', url + '#ingreso='), queda: asiQueda('Así debe quedar tu atajo "Ingreso":', bloquesSiri(true, 'ingreso')),
+    prueba: 'di "Oye Siri, ingreso" y luego "venta cincuenta mil".', falla: fallaSiri })}
+  ${tarjetaAuto({ e: '💳', t: 'Compras con tarjeta (automático)', clave: 'auto-tarjeta',
+    hace: 'Cuando tu banco te avisa una compra, Rinde se abre y la anota sola, sin que digas nada.',
+    pasos: notif('compra', 'Compraste $25.000 en Éxito', url + '#tarjeta='), queda: asiQueda('Así debe quedar la automatización:', bloquesNotif('tarjeta', 'compra')),
+    prueba: 'haz una compra pequeña con la tarjeta y mira si Rinde la anotó.', falla: fallaNotif })}
+  ${tarjetaAuto({ e: '💵', t: 'Sueldo automático', clave: 'auto-sueldo',
+    hace: 'Cuando tu banco te avisa que llegó la nómina, Rinde registra el sueldo solo.',
+    pasos: notif('nómina', 'Recibiste un pago de nómina por $1.600.000', url + '#sueldo='), queda: asiQueda('Así debe quedar la automatización:', bloquesNotif('sueldo', 'nómina')),
+    prueba: 'el día de pago, revisa en Rinde que apareció el sueldo.', falla: fallaNotif })}
+  ${tarjetaAuto({ e: '⏰', t: 'Recordatorio de cada noche', clave: null,
+    hace: 'Todas las noches a las 9 te sale un aviso: "¿Qué gastaste hoy?". Lo tocas, escribes "almuerzo 15 mil" y queda anotado.',
+    pasos: [`Toca este botón: ${copiarEnlace(url + '#pago=')}`,
+      'Abre <b>Atajos</b> → abajo <b>Automatización</b> → <b>＋</b>.',
+      'Elige <b>Hora del día</b>. Pon <b>9:00 p. m.</b> y <b>Diariamente</b>. Marca <b>Ejecutar inmediatamente</b>. Toca <b>Siguiente</b> → <b>Nuevo atajo en blanco</b>.',
+      'Busca <b>solicitar</b> y toca <b>Solicitar entrada</b>. En "Pregunta" escribe: <b>¿Qué gastaste hoy? (ej: almuerzo 15 mil)</b>.',
+      'Busca <b>codificar</b> y toca <b>Codificar URL</b> (debe decir <b>Entrada proporcionada</b>).',
+      'Busca <b>abrir url</b> y toca <b>Abrir URL</b>. Pega el enlace y justo después toca la variable <b>URL codificada</b>.',
+      'Toca <b>Listo</b>. Si un día no gastaste nada, cancela la pregunta y ya.'],
+    queda: asiQueda('Así debe quedar:', [['🕘', 'Hora del día', '9:00 p. m. · diariamente'], ['📝', 'Solicitar entrada', '¿Qué gastaste hoy?'], ['🔗', 'Codificar URL', 'Entrada proporcionada'], ['🧭', 'Abrir URL', `${url.replace(/^https?:\/\//, '')}#pago= + URL codificada`]]),
+    antes: '<p class="m">Otra opción más fácil: en Ajustes → <b>Recordatorios</b> activa "Anotar gastos" y agrégalo al calendario (solo avisa, no pregunta).</p>' })}
+  <div class="k g"><div class="f">${ico('💾', leerPref('respaldo', '') ? 'ok' : '')}<span style="flex:1"><b>Respaldo de un toque</b><br><span class="m">Guarda un archivo con tus datos en Archivos → iCloud Drive.</span></span></div><button data-a="respaldoArchivo">💾 Guardar respaldo ahora</button></div>
+  ${INSTALADA() ? '' : `<div class="k g">${ico('📲')}<b>Pon Rinde en tu pantalla de inicio</b><p class="m">En Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Se abre como una app, con su ícono, y Safari no borra tus datos.</p><p class="m">⚠️ La app de inicio guarda sus datos aparte: antes toca <b>Guardar respaldo</b> en Ajustes y, al abrirla, recupéralos.</p></div>`}`;
 }
 
 function vConsejos() {

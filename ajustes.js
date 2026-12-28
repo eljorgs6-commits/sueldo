@@ -52,18 +52,20 @@ function vAjustes() {
     `<div class="fila"><span class="ico ios" style="--cc:#8a6a2f">🙈</span><span class="t"><b>Ocultar montos</b><span class="m">Tapa los valores en pantalla</span></span><label class="switch"><input type="checkbox" data-aj-sw="ocultar" ${oculto() ? 'checked' : ''} aria-label="Ocultar montos"></label></div>`,
     `<div class="fila"><span class="ico ios" style="--cc:#c73e3a">🔒</span><span class="t"><b>Bloqueo con PIN</b><span class="m">${pin ? 'Activado: lo pide al abrir Rinde' : 'Desactivado'}</span></span><label class="switch"><input type="checkbox" data-aj-sw="pin" ${pin ? 'checked' : ''} aria-label="Bloqueo con PIN"></label></div>`,
     ...(pin ? [`<button class="fila enlace" data-a="pinCambiar"><span class="ico ios" style="--cc:#8a6a2f">🔢</span><span class="t"><b>Cambiar PIN</b><span class="m">Escribe el actual y luego el nuevo</span></span><span class="flecha">›</span></button>`] : []),
-    enlace('auto', '#f7a03c', '⚡', 'Automatizaciones', 'Atajos, Siri, recordatorio y respaldo')
+    fila('cal', '#d9584f', '🔔', 'Recordatorios', leerPref('cal', '') ? 'En tu calendario' : 'Agrégalos a tu calendario', vCalendarioRec()),
+    enlace('auto', '#f7a03c', '⚡', 'Automatizaciones', ANDROID ? 'Anotado automático y voz' : 'Atajos, Siri y anotado automático')
   ])}
   ${grupo('Tus datos', [
-    fila('resp', hace === null || hace > 15 ? '#b3322b' : '#2f8f55', '💾', 'Respaldo', hace === null ? '⚠️ Nunca has hecho uno' : hace === 0 ? 'Último: hoy' : `Último: hace ${hace} ${hace === 1 ? 'día' : 'días'}`, `<p class="m">Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
+    fila('resp', hace === null || hace > 15 ? '#b3322b' : '#2f8f55', '💾', 'Respaldo', hace === null ? '⚠️ Nunca has hecho uno' : hace === 0 ? 'Último: hoy' : `Último: hace ${hace} ${hace === 1 ? 'día' : 'días'}`, `<p class="m">Un archivo con todos tus datos. Guárdalo en ${ANDROID ? 'Drive o en tu correo' : 'Archivos → iCloud Drive'} y no se lo mandes a nadie, porque tiene tus montos.</p>
       <p class="m">${typeof permanente !== 'undefined' && permanente ? '🛡️ Guardado permanente activado: el navegador no borra tus datos por su cuenta.' : '⚠️ Este navegador no dio guardado permanente. Instálala en la pantalla de inicio y haz respaldo seguido.'}</p>
-      <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button>`),
+      <button class="p" data-a="respaldoArchivo">💾 Guardar respaldo</button><button data-a="respaldoAbrir">📂 Recuperar desde un archivo</button>
+      <details><summary class="m">Otra forma: copiar y pegar texto</summary><button data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></details>`),
     `<button class="fila enlace" data-a="exportar" data-v="todo"><span class="ico ios" style="--cc:#2f8f55">📥</span><span class="t"><b>Exportar todo a Excel</b><span class="m">Todos tus gastos e ingresos en un archivo</span></span><span class="flecha">›</span></button>`,
     fila('prueba', '#d9a21b', '🧪', 'Modo prueba', PRUEBA ? 'Activo' : 'Simula otra fecha sin dañar nada', `<p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
       ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
     fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
   ])}
-  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.4 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.5 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {

@@ -56,6 +56,9 @@ function pintar() {
 
   // Confeti y logros nuevos
   celebrar();
+  // Botón atrás de Android y la lista para empezar
+  sincronizarAtras();
+  marcarEmpezar();
 }
 
 // ---------- Lo primero que hace la app al abrir ----------
@@ -77,7 +80,7 @@ leerEnlace();
 // Si la app se abrió desde un atajo (gasto, sueldo, tarjeta) es más corta, para que anotar sea rápido.
 (() => {
   const c = $('carga'); if (!c) return;
-  const rapido = matchMedia('(prefers-reduced-motion: reduce)').matches || /^#(pago|sueldo|tarjeta|ingreso|puedo)=/.test(location.hash) || pendiente;
+  const rapido = matchMedia('(prefers-reduced-motion: reduce)').matches || /^#(pago|sueldo|tarjeta|ingreso|puedo|abrir)=/.test(location.hash) || pendiente;
   setTimeout(() => { c.classList.add('fuera'); setTimeout(() => c.remove(), 450); }, Math.max(0, (rapido ? 900 : 2100) - performance.now()));
 })();
 // Pide "guardado permanente" para que el navegador no borre tus datos por su cuenta.

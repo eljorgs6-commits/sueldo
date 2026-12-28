@@ -436,3 +436,35 @@ nav [aria-pressed=true] svg.i{color:var(--c1)}
 .info-s{margin-top:10px;font-size:14px;background:#ffffff14;border-radius:12px;padding:10px 12px;color:#fff}
 .enlace-h{background:none;border:0;padding:0;min-height:0;color:#fff;font-weight:600;text-decoration:underline;font-size:13px}
 .h .enlace-h{background:none;border:0;padding:0;min-height:0}
+
+/* ===== v12.5: letra guardada en la app, emojis propios, lista para empezar ===== */
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:400;font-display:swap;src:url(fuente/bricolage-grotesque-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:600;font-display:swap;src:url(fuente/bricolage-grotesque-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:700;font-display:swap;src:url(fuente/bricolage-grotesque-latin-700-normal.woff2) format('woff2')}
+img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;display:inline-block;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.ico img.emoji-r{width:1.15em;height:1.15em;vertical-align:middle;margin:0}
+.empezar .barra-emp{height:8px;border-radius:9px;background:var(--l);overflow:hidden;margin:4px 0 6px}
+.empezar .barra-emp i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--c1),var(--n));transition:width .4s}
+.empezar .paso{align-items:center;gap:10px}
+.empezar .paso .acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:46%}
+.empezar .paso .acc button{white-space:nowrap}
+.empezar .paso.hecho b{opacity:.55;text-decoration:line-through;text-decoration-thickness:1.5px}
+.empezar .enlace-h{margin-top:8px}
+.aviso-resp{border:1.5px solid var(--n)}
+.empezar .enlace-h{color:inherit;opacity:.65;display:block;margin:10px auto 0}
+.empezar .paso{padding:8px 0}
+.empezar .paso.sigue{background:var(--campo);border-radius:16px;padding:10px;margin:4px -4px}
+.empezar .hechos{margin:8px 0 0;font-size:13px}
+/* Automatizaciones: pasos más claros */
+.auto-t .pasos{padding-left:22px;margin:10px 0}
+.auto-t .pasos li{margin:0 0 10px;line-height:1.45}
+.auto-t .pasos li::marker{font-weight:700;color:var(--c1)}
+.copia{display:flex;flex-direction:column;gap:4px;margin:6px 0 2px}
+.copia button{align-self:flex-start}
+.copia code{font-size:11.5px;opacity:.7;word-break:break-all;background:var(--campo);padding:4px 8px;border-radius:8px}
+.asi{background:var(--campo);border-radius:16px;padding:10px 12px;margin:8px 0}
+.asi .b{display:flex;gap:10px;align-items:center;background:var(--k);border-radius:12px;padding:8px 10px;margin-top:6px;font-size:14px;box-shadow:0 1px 3px #0001}
+.asi .b .ico{font-size:22px}
+.asi .flecha-b{display:block;text-align:center;font-style:normal;opacity:.45;line-height:1;margin-top:4px}
+.falla summary{cursor:pointer}
+.emo img.emoji-r{width:1em;height:1em;vertical-align:-.12em}

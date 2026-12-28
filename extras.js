@@ -101,8 +101,9 @@ function vEditar() {
 }
 function vRestaurarHoja() {
   return `<div class="g"><div class="f"><h2>📥 Pegar mi respaldo</h2><button class="redondo gris" data-a="cerrarHoja" aria-label="Cerrar">✕</button></div>
-    <p class="m">Si usabas Rinde en Safari: ábrelo allá, ve a Ajustes → Respaldo → <b>Copiar mis datos</b>, y pégalo aquí.</p>
-    <textarea id="datos" rows="4" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea><button class="p" data-a="restaurar">Restaurar mis datos</button></div>`;
+    <p class="m">Si guardaste tu respaldo como archivo, búscalo aquí:</p><button class="p" data-a="respaldoAbrir">📂 Elegir mi archivo de respaldo</button>
+    <p class="m" style="margin-top:12px">O, si lo copiaste como texto, pégalo aquí:</p>
+    <textarea id="datos" rows="4" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar mis datos</button></div>`;
 }
 
 // ---------- ➕ Botón flotante y hoja que sube desde abajo ----------
