@@ -242,7 +242,42 @@ function control(k) {
 }
 
 const limpio = s => num(s.replace(/[.,]+$/, '').replace(/[.,]\d{2}$/, ''));
+// ---------- Valores dichos en palabras (como los escribe Siri) ----------
+// "un millón doscientos mil" → 1200000 · "quince mil" → 15000 · "1 millón 200 mil" → 1200000 · "12 mil 500" → 12500
+const NUM_PALABRA = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25,
+  veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100,
+  doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300, cuatrocientos: 400, cuatrocientas: 400, quinientos: 500, quinientas: 500, seiscientos: 600, seiscientas: 600,
+  setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900 };
+function numerosHablados(t) {
+  const p = String(t).split(/(\s+)/), w = p.map(x => /^\s+$/.test(x) ? null : simple(x).replace(/[^a-z0-9.,$]/g, ''));
+  const sig = i => { for (let j = i + 1; j < p.length; j++) if (w[j] !== null) return j; return -1; };
+  const esMult = x => x === 'mil' || /^millon(es)?$/.test(x || '');
+  for (let i = 0; i < p.length; i++) {
+    if (w[i] === null) continue;
+    let total = 0, parcial = 0, ult = 0, palabras = false, mult = false, fin = -1, j = i;
+    while (j !== -1 && j < p.length) {
+      const x = w[j], n = sig(j), xn = n === -1 ? '' : w[n];
+      if (/^\$?\d[\d.,]*$/.test(x) && x !== '$') {
+        // Un número escrito solo se une si viene después de "mil/millón" o justo antes de uno: "para dos 20 mil" no se mezcla
+        if (!((mult && parcial === 0) || (parcial === 0 && !palabras && esMult(xn)))) break;
+        parcial += esMult(xn) && /^\d+[.,]\d{1,2}$/.test(x) ? parseFloat(x.replace(',', '.')) : limpio(x);
+      } else if (x === 'mil') { total += (parcial || 1) * 1000; parcial = 0; ult = 1000; mult = true; }
+      else if (/^millon(es)?$/.test(x)) { total += (parcial || 1) * 1e6; parcial = 0; ult = 1e6; mult = true; }
+      else if ((x === 'y' || x === 'con') && fin !== -1 && (NUM_PALABRA[xn] || xn === 'medio' || xn === 'media')) { j = n; continue; }
+      else if ((x === 'medio' || x === 'media') && ult) { total += ult / 2; }
+      else if (x === 'pesos' && fin !== -1) { fin = j; break; }
+      else if (NUM_PALABRA[x] !== undefined && (!/^(un|uno|una)$/.test(x) || esMult(xn) || fin !== -1)) { parcial += NUM_PALABRA[x]; palabras = true; }
+      else break;
+      fin = j; j = n;
+    }
+    const v = Math.round(total + parcial);
+    if (fin !== -1 && v > 0 && (mult || v >= 100)) { p.splice(i, fin - i + 1, String(v)); w.splice(i, fin - i + 1, String(v)); }
+  }
+  return p.join('');
+}
 function leerMonto(t) {
+  t = numerosHablados(t);
   let m = t.match(/(?<!\w)(\d+(?:[.,]\d+)?)\s*(?:mil|k)\b/i);
   if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 1000);
   m = t.match(/(?:\$|COP)\s*(\d[\d.,]*)/i);
@@ -251,9 +286,11 @@ function leerMonto(t) {
 }
 function leerNombre(t) {
   const m = t.match(/(?:\$|COP)\s*[\d.,]+\s+(?:en|a)\s+(.+?)(?=\s+(?:con|desde|el|por|tu|a las)\s|[,;]|\.\s|\.?$)/i);
+  t = numerosHablados(t);
   const n = m ? m[1] : t.replace(/(?<!\w)(?:\$|COP)?\s*\d[\d.,]*(?:\s*(?:mil|k|pesos)\b)?/gi, ' ')
-    .replace(/(^|\s)(pagué|pague|gasté|gaste|compré|compre|en|de|por)(?=\s|$)/gi, ' ');
-  return n.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Pago';
+    .replace(/(^|\s)(pagué|pague|pago|gasté|gaste|compré|compre|en|de|del|por|pesos)(?=\s|$)/gi, ' ');
+  // Quita "la", "el", "mi"... del comienzo: "pagué la tarjeta" → "tarjeta"
+  return n.replace(/\s+/g, ' ').trim().replace(/^(la|el|los|las|un|una|mi|mis)\s+/i, '').slice(0, 60) || 'Pago';
 }
 function clasificar(n) {
   const t = simple(n);

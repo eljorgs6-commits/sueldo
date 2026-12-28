@@ -1,7 +1,7 @@
 const listo = () => { guardar(); pintar(); };
 const cuentaDe = id => S.cuentas.find(c => c.id === id);
 const parteDe = c => PARTE_CAT[c] || 'gustos';
-const conMillones = t => String(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)?/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1e6)));
+const conMillones = t => numerosHablados(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)?/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1e6)));
 
 function abrirGuia() {
   const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0, q: c?.q || 0 }; };
