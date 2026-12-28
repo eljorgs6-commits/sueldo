@@ -56,13 +56,14 @@ function vAjustes() {
   ])}
   ${grupo('Tus datos', [
     fila('resp', hace === null || hace > 15 ? '#b3322b' : '#2f8f55', '💾', 'Respaldo', hace === null ? '⚠️ Nunca has hecho uno' : hace === 0 ? 'Último: hoy' : `Último: hace ${hace} ${hace === 1 ? 'día' : 'días'}`, `<p class="m">Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
+      <p class="m">${typeof permanente !== 'undefined' && permanente ? '🛡️ Guardado permanente activado: el navegador no borra tus datos por su cuenta.' : '⚠️ Este navegador no dio guardado permanente. Instálala en la pantalla de inicio y haz respaldo seguido.'}</p>
       <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button>`),
     `<button class="fila enlace" data-a="exportar" data-v="todo"><span class="ico ios" style="background:#2f8f55">📥</span><span class="t"><b>Exportar todo a Excel</b><span class="m">Todos tus gastos e ingresos en un archivo</span></span><span class="flecha">›</span></button>`,
     fila('prueba', '#d9a21b', '🧪', 'Modo prueba', PRUEBA ? 'Activo' : 'Simula otra fecha sin dañar nada', `<p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
       ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
     fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
   ])}
-  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 11 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 11.1 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {

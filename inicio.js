@@ -69,5 +69,11 @@ if (S.metas.some(m => m.mig)) {
 if (leerPref('pin', '')) { pinModo = 'abrir'; pintarCandado(); }
 pintar();
 leerEnlace();
+// Pide "guardado permanente" para que el navegador no borre tus datos por su cuenta.
+// Se pide al abrir y otra vez con tu primer toque (algunos navegadores solo lo dan así).
+let permanente = false;
+const pedirPermanente = () => navigator.storage?.persist?.().then(ok => { if (ok !== permanente) { permanente = ok; if (vista === 'ajustes') pintar(); } }).catch(() => {});
+navigator.storage?.persisted?.().then(ok => { permanente = ok; if (!ok) pedirPermanente(); }).catch(() => {});
+document.addEventListener('click', () => { if (!permanente) pedirPermanente(); }, { once: true });
 // Guarda los archivos de la app en el celular para que abra sin internet (ver sw.js)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
