@@ -1,6 +1,6 @@
 const listo = () => { guardar(); pintar(); };
 const cuentaDe = id => S.cuentas.find(c => c.id === id);
-const parteDe = c => c === 'comida' || c === 'pasajes' ? c : 'gustos';
+const parteDe = c => PARTE_CAT[c] || 'gustos';
 const conMillones = t => String(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[oó]n(?:es)?/gi, (_, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1e6)));
 
 function abrirGuia() {
@@ -22,23 +22,32 @@ function cerrarGuia() {
   W = null; vista = 'hoy'; recalcular(); listo(); scrollTo(0, 0); atender();
 }
 
-function registrar(t) {
-  const texto = conMillones(t), m = leerMonto(texto);
-  if (!m) return toast('No encontré el precio. Ejemplo: almuerzo 15 mil');
-  const n = leerNombre(texto), k = actual();
-  const cu = S.cuentas.find(c => activa(c) && simple(n).includes(simple(c.n)) && vence(c).dias <= 20);
+// Lee el nombre y el valor de un gasto. "forz" trae el valor y la categoría del cuadro de registro.
+function leerGasto(t, forz = {}) {
+  const texto = conMillones(t), m = forz.m || leerMonto(texto);
+  let n = forz.m && !/\d/.test(t) ? String(t).trim() : leerNombre(texto);
+  if ((!n || n === 'Pago') && forz.c) n = CATS[forz.c][0];
+  return { m, n: (n || 'Pago').slice(0, 60) };
+}
+function registrar(t, forz = {}) {
+  const { m, n } = leerGasto(t, forz), k = actual();
+  if (!m) return toast('Escribe cuánto fue. Ejemplo: almuerzo 15 mil');
+  const cu = !forz.c && S.cuentas.find(c => activa(c) && simple(n).includes(simple(c.n)) && vence(c).dias <= 20);
   let c;
   if (cu) { pagarCuenta(cu, m); c = cu.t === 'c' ? 'creditos' : 'recibos'; }
-  else { c = clasificar(n); S.pagos.push({ id: uid(), n, m, c, f: hoyF() }); }
-  vista = 'hoy';
+  else {
+    c = forz.c || clasificar(n);
+    if (forz.c && n !== CATS[forz.c][0] && clasificar(n) !== forz.c) S.mem[simple(n)] = forz.c;
+    S.pagos.push({ id: uid(), n, m, c, f: hoyF() });
+  }
+  vista = 'hoy'; R = { ...R, n: '', m: '', cat: null };
   // Si la parte de donde sale el pago queda en negativo, pregunto de dónde sacar lo que falta
-  const p = c === 'imprevistos' ? 'imprev' : parteDe(c), mira = !cu && S.q[k] && (DIA.includes(c) || c === 'imprevistos');
+  const p = parteDe(c), mira = !cu && S.q[k] && (DIA.includes(c) || IMPREV.includes(c));
   const q = mira ? (p === 'imprev' ? tengo().imprev : queda(k, p)) : 0;
   cubrir = q < 0 ? { p, falta: Math.round(-q), n } : null;
   listo();
   if (cubrir) { scrollTo(0, 0); return toast(`⚠️ Anotado. En ${PARTE[p][0]} faltan ${pesos(-q)}: dime de dónde los saco`); }
-  if ($('pago')) $('pago').value = '';
-  toast(`${emo(CATS[c][0])} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
+  toast(`${ecat(c)} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
 }
 function recibir(k, s, previo = 0) {
   if (!s) return toast('Escribe cuánto te llegó');
@@ -82,12 +91,12 @@ function calendario(c) {
 }
 
 function puedo() {
-  const texto = conMillones($('pago').value), m = leerMonto(texto);
+  const g = leerGasto($('pago').value, { m: num($('rm')?.value || ''), c: R.cat }), m = g.m;
   if (!m) return toast('Escribe también el precio: tenis 180 mil');
-  const n = simple(leerNombre(texto)), c = clasificar(n), k = actual(), t = tengo(), r = resumen();
+  const n = simple(g.n), c = R.cat || clasificar(n), k = actual(), t = tengo(), r = resumen();
   let nombre, libre, total = 0;
   if (S.meta.n && n.includes(simple(S.meta.n))) { nombre = 'Ahorro'; libre = ahorrado(); }
-  else if (c === 'imprevistos') { nombre = 'Imprevistos'; libre = t.imprev; }
+  else if (IMPREV.includes(c)) { nombre = 'Imprevistos'; libre = t.imprev; }
   else if (c === 'recibos') { nombre = 'Recibos'; libre = t.rec; }
   else if (c === 'creditos') { nombre = 'Créditos'; libre = t.cred; }
   else if (c === 'ahorro') { nombre = 'Ahorro'; libre = ahorrado(); }
@@ -128,14 +137,16 @@ function pasar() {
   listo(); toast(`🎚️ Pasaste ${pesos(m)} de ${PARTE[de][0]} a ${PARTE[a][0]}. Muévelos también en tu cuenta`);
 }
 function ingreso() {
-  const t = conMillones($('ing').value), m = leerMonto(t);
-  if (!m) return toast('Escribe qué te entró y cuánto. Ejemplo: venta 80 mil');
-  let n = leerNombre(t).replace(/^(me )?(entr[oó]|lleg[oó]|recib[ií]|ingreso)\s*/i, '');
-  n = n && n !== 'Pago' ? n[0].toUpperCase() + n.slice(1) : 'Otro ingreso';
+  const t0 = $('ing').value, rm = num($('rm')?.value || ''), t = conMillones(t0), m = rm || leerMonto(t);
+  if (!m) return toast('Escribe cuánto te entró. Ejemplo: venta 80 mil');
+  let n = (rm && !/\d/.test(t0) ? t0.trim() : leerNombre(t)).replace(/^(me )?(entr[oó]|lleg[oó]|recib[ií]|ingreso)\s*/i, '');
+  const fu = FUENTES[R.fuente] ? R.fuente : 'f_otro';
+  n = n && n !== 'Pago' ? n[0].toUpperCase() + n.slice(1, 60) : fu === 'f_otro' ? 'Otro ingreso' : FUENTES[fu][0];
   const k = actual(), [pa, pi] = MODOS[S.modo].slice(2), r = { ahorro: 0, imprev: 0, gustos: 0 };
   if (destIng === 'repartir') { r.ahorro = Math.floor(m * pa / 100); r.imprev = Math.floor(m * pi / 100); r.gustos = m - r.ahorro - r.imprev; }
   else r[destIng] = m;
-  S.ing.push({ id: uid(), n, m, f: hoyF(), k, r });
+  S.ing.push({ id: uid(), n, m, f: hoyF(), k, t: fu, r });
+  R = { ...R, n: '', m: '' };
   const x = S.q[k];
   if (x) { x.plan.ahorro += r.ahorro; x.plan.imprev += r.imprev; x.plan.dia += r.gustos; }
   listo();
@@ -173,6 +184,30 @@ const ACC = {
     pintar(); scrollTo(0, 0);
   },
   puedo, pasar, cerrar, ingreso,
+  rtipo(v) { R.tipo = v; pintar(); },
+  rcat(v) { R.cat = R.cat === v ? null : v; marcarTiles('rcat', R.cat); },
+  rfuente(v) { R.fuente = v; marcarTiles('rfuente', v); },
+  nuevaCat(v) { NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
+  volverReg() { vista = NC?.de || 'hoy'; NC = null; pintar(); scrollTo(0, 0); },
+  ncico(v) { NC.e = v; marcarTiles('ncico', v); $('ncver').querySelector('.ico').textContent = v; },
+  nccol(v) { NC.col = v; marcarTiles('nccol', v); $('ncver').style.setProperty('--cc', v); },
+  ncparte(v) { NC.p = v; marcarTiles('ncparte', v); },
+  nctab(v) {
+    marcarTiles('nctab', v); $('ncb').value = '';
+    document.querySelectorAll('.iconos button').forEach(b => b.hidden = v !== 'Todos' && b.dataset.g !== v);
+  },
+  crearCat() {
+    const n = NC.n.trim(), g = NC.tipo === 'gasto';
+    if (!n) { $('ncn').focus(); return toast('Escribe el nombre de la categoría'); }
+    const lista = g ? Object.values(CATS) : Object.values(FUENTES);
+    if (lista.some(x => simple(x[0]) === simple(n))) return toast(`Ya tienes una categoría llamada ${n}`);
+    const id = (g ? 'u_' : 'f_u') + uid();
+    if (g) { S.cats.push({ id, n, e: NC.e, col: NC.col, p: NC.p }); R.cat = id; R.tipo = 'gasto'; }
+    else { S.fuentes.push({ id, n, e: NC.e, col: NC.col }); R.fuente = id; R.tipo = 'ingreso'; }
+    vista = NC.de === 'ajustes' ? 'ajustes' : 'hoy'; NC = null; listo();
+    if (vista === 'hoy') $('registro')?.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
+    toast(`${g ? '🏷️' : '💰'} Categoría ${n} creada`);
+  },
   inga(v) {
     destIng = v;
     document.querySelectorAll('[data-a="inga"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
@@ -199,7 +234,7 @@ const ACC = {
     if (cubrir.falta < 1) cubrir = null;
     listo(); toast(`🎚️ Saqué ${pesos(m)} de ${PARTE[v][0]} para ${PARTE[p][0]}${v === 'ahorro' || v === 'imprev' ? '. Muévelos también en tu cuenta' : ''}`);
   },
-  pago() { registrar($('pago').value); },
+  pago() { registrar($('pago').value, { m: num($('rm')?.value || ''), c: R.cat }); },
   sueldo(v) { recibir(v, num($('sueldo').value), $('previo') ? num($('previo').value) : 0); },
   cuenta(v) { const c = cuentaDe(v); if (!c || !confirm(`¿Marcar ${c.n} como pagado por ${pesos(c.m)}?`)) return; pagarCuenta(c); listo(); toast(c.t === 'c' && !c.faltan ? '🎉 ¡Terminaste este crédito!' : '✅ Pago registrado'); },
   credito() {
@@ -238,11 +273,28 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
   if (e.target.id === 'pago') puedo();
   else if (e.target.id === 'ing') ingreso();
+  else if (e.target.id === 'rm') R.tipo === 'gasto' ? puedo() : ingreso();
   else if (W) ACC.sigue();
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('din')) t.value = t.value ? miles(num(t.value)) : '';
+  if (t.id === 'rm') R.m = t.value;
+  if (t.id === 'ing') R.n = t.value;
+  if (t.id === 'pago') {
+    R.n = t.value;
+    // Mientras escribes, resalto la categoría que adivino (si no escogiste una)
+    if (!R.cat) marcarTiles('rcat', t.value.trim() ? clasificar(leerGasto(t.value).n) : null, true);
+  }
+  if (t.id === 'ncn') {
+    NC.n = t.value; $('ncnom').textContent = t.value || 'Tu categoría';
+    const sug = sugerir(t.value), caja = $('ncsug');
+    caja.hidden = !sug.length; caja.querySelector('div').innerHTML = sug.map(x => `<button data-a="ncico" data-v="${x}">${x}</button>`).join('');
+  }
+  if (t.id === 'ncb') {
+    const q = simple(t.value); marcarTiles('nctab', 'Todos');
+    document.querySelectorAll('.iconos button').forEach(b => b.hidden = !!q && !b.dataset.k.includes(q));
+  }
   if (t.dataset.sim) {
     const caja = t.closest('label');
     caja.querySelector('b').textContent = pesos(Number(t.value));
@@ -260,6 +312,10 @@ document.addEventListener('change', e => {
     c.q = Number(t.value) || 0; recalcular(); listo(); toast(`✂️ ${c.n}: ${textoModo(c).toLowerCase()}`);
   }
 });
+// Marca el botón escogido dentro de un grupo sin redibujar la pantalla
+function marcarTiles(a, v, adivina = false) {
+  document.querySelectorAll(`[data-a="${a}"]`).forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === v); b.classList.toggle('adivina', adivina && b.dataset.v === v); });
+}
 window.addEventListener('hashchange', leerEnlace);
 if (!S.mes) abrirGuia();
 pintar();

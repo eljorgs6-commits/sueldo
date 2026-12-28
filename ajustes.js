@@ -30,13 +30,22 @@ function vAjustes() {
     <label class="m">🐷 Qué tan fuerte ahorro<br><select id="aj_modo" style="width:100%">${Object.entries(MODOS).map(([k, m]) => `<option value="${k}" ${k === S.modo ? 'selected' : ''}>${m[0]}: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</option>`).join('')}</select></label>
     <div class="d"><label class="m">🎯 Mi meta<input id="aj_meta" placeholder="Viaje" value="${html(S.meta.n)}"></label>${plata('metam', '¿Cuánto necesito?', S.meta.total)}</div>
     <button class="p" data-aj="plan">Guardar mi plan</button><button data-a="guia">Volver a hacer las preguntas</button></div>
-  <div class="k"><h2>🧠 Lo que aprendí de ti</h2>${mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${emo(CATS[c][0])} ${CATS[c][0]}</span></span><button data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un pago en Datos, la recordaré aquí.</p>'}</div>
+  <div class="k g"><h2>🧾 Otros pagos fijos</h2><p class="m">Gimnasio, Netflix, plan del celular, cuota de algo… Se apartan igual que el arriendo.</p>
+    ${S.cuentas.filter(c => c.t === 'r' && !NOMBRES[c.id]).map(c => `<div class="f it">${ico(emo(c.n, '🧾'))}<span style="flex:1"><b>${html(c.n)}</b><br><span class="m">${pesos(c.m)} al mes · día ${c.d} · ${textoModo(c)}</span></span><button class="chico" data-aj="quitaFijo" data-v="${html(c.id)}" aria-label="Quitar ${html(c.n)}">🗑️</button></div>`).join('')}
+    <div class="fijo"><label class="m">Nombre<input id="fx_n" placeholder="Gimnasio" maxlength="30"></label>
+      <div class="d">${plata('fx_m', 'Valor al mes', 0)}${dia('fx_d', 'Día de pago', '')}</div>${selPago('aj_fx_q', 0, 'aria-label="Cómo apartarlo"')}
+      <button class="p" data-aj="fijo">➕ Agregar pago fijo</button></div></div>
+  <div class="k g"><h2>🏷️ Mis categorías</h2><p class="m">Crea las tuyas para gastos y para ingresos. También puedes hacerlo con ＋ Agregar en Hoy.</p>
+    ${S.cats.map(c => `<div class="f it"><span class="ico" style="--cc:${c.col}">${c.e}</span><span style="flex:1"><b>${html(c.n)}</b><br><span class="m">Gasto · sale de ${NOMBRE_PARTE[c.p]}</span></span><button class="chico" data-aj="quitaCat" data-v="${c.id}" aria-label="Borrar ${html(c.n)}">🗑️</button></div>`).join('')}
+    ${S.fuentes.map(f => `<div class="f it"><span class="ico" style="--cc:${f.col}">${f.e}</span><span style="flex:1"><b>${html(f.n)}</b><br><span class="m">Ingreso</span></span><button class="chico" data-aj="quitaFuente" data-v="${f.id}" aria-label="Borrar ${html(f.n)}">🗑️</button></div>`).join('')}
+    <div class="d"><button data-a="nuevaCat" data-v="gasto">💸 Nueva de gasto</button><button data-a="nuevaCat" data-v="ingreso">💰 Nueva de ingreso</button></div></div>
+  <div class="k"><h2>🧠 Lo que aprendí de ti</h2>${mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${ecat(c)} ${CATS[c][0]}</span></span><button data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un pago en Datos, la recordaré aquí.</p>'}</div>
   <div class="k g ${hace === null || hace > 15 ? 'ojo' : ''}"><h2>🔒 Respaldo</h2><p>${hace === null ? 'Todavía no has hecho un respaldo.' : hace === 0 ? 'Último respaldo: hoy.' : `Último respaldo: hace ${hace} ${hace === 1 ? 'día' : 'días'}.`} Guárdalo en Notas y no lo compartas, porque tiene tus montos.</p>
     <button class="p" data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>
   <div class="k g"><h2>🧪 Modo prueba</h2><p class="m">Simula que ya es otra fecha, registra sueldos y pagos de mentira y revisa que todo cuadre. Al salir vuelves a tus datos reales tal como estaban.</p>
     ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}</div>
   <div class="k g"><h2>🗑️ Empezar de cero</h2><p class="m">Borra tu plan, tus pagos y tus créditos de este navegador. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button></div>
-  <p class="k m">Rinde 5.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m">Rinde 6.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -86,6 +95,30 @@ document.addEventListener('click', e => {
   if (aj === 'plan') guardarPlan();
   if (aj === 'olvidar') { delete S.mem[v]; listo(); }
   if (aj === 'probar') entrarPrueba();
+  if (aj === 'fijo') {
+    const n = $('fx_n').value.trim(), m = num($('aj_fx_m').value), d = num($('aj_fx_d').value);
+    if (!n || !m) return toast('Escribe el nombre y el valor al mes');
+    if (d < 1 || d > 31) return toast('Escribe el día de pago, del 1 al 31');
+    const c = { id: uid(), t: 'r', n, m, d, q: Number($('aj_fx_q').value) || 0, faltan: 0, total: 0, tasa: 0, pag: {} };
+    marcarViejas(c); S.cuentas.push(c); recalcular(); listo(); toast(`🧾 ${n} agregado a tus pagos fijos`);
+  }
+  if (aj === 'quitaFijo') {
+    const c = cuentaDe(v); if (!c || !confirm(`¿Quitar ${c.n} de tus pagos fijos?`)) return;
+    S.cuentas = S.cuentas.filter(x => x !== c); recalcular(); listo();
+  }
+  if (aj === 'quitaCat') {
+    const c = S.cats.find(x => x.id === v); if (!c) return;
+    const base = { comida: 'comida', pasajes: 'pasajes', gustos: 'otros', imprev: 'imprevistos' }[c.p], usos = S.pagos.filter(p => p.c === v).length;
+    if (!confirm(`¿Borrar la categoría ${c.n}?${usos ? `\n\nSus ${usos} pagos pasan a ${CATS[base][0]}.` : ''}`)) return;
+    S.pagos.forEach(p => { if (p.c === v) p.c = base; });
+    for (const n in S.mem) if (S.mem[n] === v) delete S.mem[n];
+    S.cats = S.cats.filter(x => x !== c); if (R.cat === v) R.cat = null; listo();
+  }
+  if (aj === 'quitaFuente') {
+    const f = S.fuentes.find(x => x.id === v); if (!f || !confirm(`¿Borrar la fuente de ingreso ${f.n}?`)) return;
+    S.ing.forEach(i => { if (i.t === v) i.t = 'f_otro'; });
+    S.fuentes = S.fuentes.filter(x => x !== f); if (R.fuente === v) R.fuente = 'f_otro'; listo();
+  }
   if (aj === 'salirPrueba') salirPrueba();
   if (aj === 'pdia') irA(sumar(hoyF(), 1));
   if (aj === 'pquin') irA(siguienteQ());
@@ -96,15 +129,18 @@ document.addEventListener('click', e => {
 });
 
 VISTAS.ajustes = ['', vAjustes];
+VISTAS.nueva = ['', vNueva];
 pintar = () => {
   // Recuerda qué secciones plegables estaban abiertas para no cerrarlas al actualizar
   const abiertas = [...document.querySelectorAll('details[id][open]')].map(d => d.id);
+  cargarCats();
+  if (vista === 'nueva' && !NC) vista = 'hoy';
   let t = pintarColor(W ? vGuia() : VISTAS[vista][1]());
   if (oculto() && !W && vista !== 'ajustes') t = t.replace(/\$\d[\d.]*/g, () => '$•••');
   $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
   abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
   document.body.classList.toggle('en-prueba', PRUEBA);
   $('ojo').textContent = oculto() ? '🙈' : '👁️';
-  $('nav').innerHTML = W ? '' : Object.entries(VISTAS).filter(([k]) => k !== 'ajustes').map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
+  $('nav').innerHTML = W ? '' : Object.entries(VISTAS).filter(([, v]) => v[0]).map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
   $('nav').hidden = !!W;
 };

@@ -63,7 +63,7 @@ function vDia() {
     l.push(`<p class="m">Hoy tienes ${[hayR && `${pesos(Math.max(0, t.rec))} en Recibos`, hayC && `${pesos(Math.max(0, t.cred))} en Créditos`].filter(Boolean).join(' y ')}.</p>`);
   }
   ings.forEach(i => l.push(`<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1">${html(i.n)}<br><span class="m">Otro ingreso</span></span><b>+${pesos(i.m)}</b></div>`));
-  pagos.forEach(p => l.push(`<div class="f it">${ico(emo(CATS[p.c][0]))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
+  pagos.forEach(p => l.push(`<div class="f it">${ico(ecat(p.c))}<span style="flex:1">${html(p.n)}<br><span class="m">${CATS[p.c][0]}</span></span><b>${pesos(p.m)}</b></div>`));
   if (!l.length) l.push(`<p class="m">${n > 0 ? 'No tienes nada programado este día. 😌' : 'No anotaste pagos este día.'}</p>`);
   const anotar = n <= 0 && S.q[quin(f)] ? `<div class="g" style="margin-top:10px"><label class="m" for="calp">¿Se te olvidó anotar un pago de este día?</label><input id="calp" placeholder="almuerzo 15 mil"><button data-cal="anotar">Anotar en este día</button></div>` : '';
   return `<div class="k" aria-live="polite"><h2>${NOMBRE_DIA[d.getDay()]} ${d.getDate()} de ${NOMBRE_MES[d.getMonth()].toLowerCase()}</h2>
@@ -108,7 +108,7 @@ document.addEventListener('click', e => {
     if (!m) return toast('No encontré el precio. Ejemplo: almuerzo 15 mil');
     const n = leerNombre(t), c = clasificar(n);
     S.pagos.push({ id: uid(), n, m, c, f: diaVer }); listo();
-    toast(`${emo(CATS[c][0])} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
+    toast(`${ecat(c)} ${n}: ${pesos(m)} en ${CATS[c][0]}`);
   }
 });
 
@@ -126,7 +126,7 @@ function vTodo() {
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
   <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t === 'sueldo' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t === 'sueldo' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
-  <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${emo(CATS[x][0])} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
+  <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
   ${meta.total ? `<div class="k"><div class="f"><h2>${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}</h2><b>${Math.min(100, Math.floor(ah / meta.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div><span class="m">${pesos(ah)} de ${pesos(meta.total)}</span></div>` : ''}`;
 }
 

@@ -9,12 +9,27 @@ const dd = n => String(n).padStart(2, '0');
 const simple = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
+// Categorías de gasto: [nombre, color, emoji]. Las que tú creas empiezan por "u_".
 const CATS = {
-  comida: ['Comida', '#6B46B5'], pasajes: ['Pasajes', '#2B6CB0'], ocio: ['Ocio', '#E07B1A'],
-  ropa: ['Ropa', '#C73E3A'], otros: ['Otros', '#8A6A2F'], imprevistos: ['Imprevistos', '#B0357A'],
-  recibos: ['Recibos', '#E07B1A'], creditos: ['Créditos', '#C73E3A'], ahorro: ['Sacado del ahorro', '#2F8F55']
+  comida: ['Comida', '#6B46B5', '🍽️'], pasajes: ['Pasajes', '#2B6CB0', '🚌'], ocio: ['Ocio', '#E07B1A', '🎉'],
+  ropa: ['Ropa', '#C73E3A', '👕'], otros: ['Otros', '#8A6A2F', '📦'], imprevistos: ['Imprevistos', '#B0357A', '🚨'],
+  recibos: ['Recibos', '#E07B1A', '🧾'], creditos: ['Créditos', '#C73E3A', '💳'], ahorro: ['Sacado del ahorro', '#2F8F55', '🐷']
 };
-const DIA = ['comida', 'pasajes', 'ocio', 'ropa', 'otros'];
+// De qué parte de tu plata sale cada categoría
+const PARTE_CAT = { comida: 'comida', pasajes: 'pasajes', ocio: 'gustos', ropa: 'gustos', otros: 'gustos', imprevistos: 'imprev' };
+const DIA = ['comida', 'pasajes', 'ocio', 'ropa', 'otros'], IMPREV = ['imprevistos'];
+// Fuentes de ingreso: [nombre, emoji]. Las que tú creas se guardan en S.fuentes.
+const FUENTES = { f_venta: ['Ventas', '🛍️'], f_extra: ['Trabajo extra', '💼'], f_arriendo: ['Arriendo', '🏠'], f_regalo: ['Regalo', '🎁'], f_devol: ['Devolución', '↩️'], f_otro: ['Otro', '💰'] };
+const BASE = { cats: Object.keys(CATS), fuentes: Object.keys(FUENTES) };
+// Mete tus categorías y fuentes propias en las listas de la app
+function cargarCats() {
+  for (const k in CATS) if (!BASE.cats.includes(k)) { delete CATS[k]; delete PARTE_CAT[k]; }
+  for (const k in FUENTES) if (!BASE.fuentes.includes(k)) delete FUENTES[k];
+  DIA.length = 0; DIA.push('comida', 'pasajes', 'ocio', 'ropa', 'otros'); IMPREV.length = 0; IMPREV.push('imprevistos');
+  (S.cats || []).forEach(c => { CATS[c.id] = [c.n, c.col, c.e]; PARTE_CAT[c.id] = c.p; (c.p === 'imprev' ? IMPREV : DIA).push(c.id); });
+  (S.fuentes || []).forEach(f => FUENTES[f.id] = [f.n, f.e, f.col]);
+}
+const catsDe = parte => Object.keys(PARTE_CAT).filter(c => PARTE_CAT[c] === parte);
 const MODOS = {
   suave: ['Suave', 'Más espacio para gustos', 30, 20],
   normal: ['Equilibrado', 'Ahorras y también disfrutas', 45, 20],
@@ -31,12 +46,17 @@ const PALABRAS = {
 };
 
 const CLAVE = 'rinde-v1';
-const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], mem: {} });
+const vacio = () => ({ v: 1, mes: 0, modo: 'normal', comida: 0, pasajes: 0, meta: { n: '', total: 0 }, cuentas: [], q: {}, pagos: [], ing: [], cats: [], fuentes: [], mem: {} });
 const QUIN = /^\d{4}-\d{2}-[12]$/, DIAF = /^\d{4}-\d{2}-\d{2}$/;
 function limpiar(d) {
   if (!d || d.v !== 1 || !d.q || !Array.isArray(d.pagos) || !Array.isArray(d.cuentas)) return null;
   const N = x => Math.max(0, Number(x) || 0), T = x => String(x ?? ''), r = vacio();
-  const cat = c => Object.hasOwn(CATS, c) ? c : 'otros';
+  const color = c => /^#[0-9A-Fa-f]{6}$/.test(c) ? c.toLowerCase() : '#7b55c9';
+  r.cats = (Array.isArray(d.cats) ? d.cats : []).filter(c => /^u_\w+$/.test(c?.id)).map(c => ({ id: c.id, n: T(c.n).slice(0, 30) || 'Categoría', e: T(c.e).slice(0, 12) || '🏷️',
+    col: color(c.col), p: ['comida', 'pasajes', 'gustos', 'imprev'].includes(c.p) ? c.p : 'gustos' }));
+  r.fuentes = (Array.isArray(d.fuentes) ? d.fuentes : []).filter(f => /^f_u\w+$/.test(f?.id)).map(f => ({ id: f.id, n: T(f.n).slice(0, 30) || 'Ingreso', e: T(f.e).slice(0, 12) || '💰', col: color(f.col) }));
+  const cat = c => BASE.cats.includes(c) || r.cats.some(x => x.id === c) ? c : 'otros';
+  const fuente = f => BASE.fuentes.includes(f) || r.fuentes.some(x => x.id === f) ? f : 'f_otro';
   r.mes = N(d.mes); r.comida = N(d.comida); r.pasajes = N(d.pasajes);
   if (Object.hasOwn(MODOS, d.modo)) r.modo = d.modo;
   r.meta = { n: T(d.meta?.n), total: N(d.meta?.total) };
@@ -54,7 +74,7 @@ function limpiar(d) {
   }
   r.pagos = d.pagos.filter(p => DIAF.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
     ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}) }));
-  r.ing = (Array.isArray(d.ing) ? d.ing : []).filter(i => DIAF.test(i.f) && QUIN.test(i.k)).map(i => ({ id: T(i.id), n: T(i.n), m: N(i.m), f: i.f, k: i.k,
+  r.ing = (Array.isArray(d.ing) ? d.ing : []).filter(i => DIAF.test(i.f) && QUIN.test(i.k)).map(i => ({ id: T(i.id), n: T(i.n), m: N(i.m), f: i.f, k: i.k, t: fuente(i.t),
     r: { ahorro: N(i.r?.ahorro), imprev: N(i.r?.imprev), gustos: N(i.r?.gustos) } }));
   for (const [n, c] of Object.entries(d.mem || {})) r.mem[n] = cat(c);
   if (Array.isArray(d.dias)) {
@@ -66,6 +86,7 @@ function limpiar(d) {
 let S = null;
 try { S = limpiar(JSON.parse(localStorage.getItem(CLAVE))); } catch {}
 S = S || vacio();
+cargarCats();
 let reloj;
 function toast(t) {
   $('toast').textContent = t; clearTimeout(reloj);
@@ -129,7 +150,7 @@ function tengo() {
   const entra = c => suma(qs, x => x.plan[c]), sale = l => suma(S.pagos.filter(p => l.includes(p.c)), p => p.m);
   const total = suma(qs, x => x.s) + suma(S.ing.filter(i => ks.includes(i.k)), i => i.m) - suma(S.pagos, p => p.m), todo = entra('dia') - sale(DIA);
   const dia = S.q[k] ? resumen().disp : 0, ahorro = entra('ahorro') - sale(['ahorro']);
-  const imprev = entra('imprev') - sale(['imprevistos']), cred = entra('cred') - sale(['creditos']);
+  const imprev = entra('imprev') - sale(IMPREV), cred = entra('cred') - sale(['creditos']);
   return { hay: true, total, dia, antes: todo - dia, ahorro, imprev, cred, rec: total - todo - ahorro - imprev - cred };
 }
 function vence(c) {
@@ -163,7 +184,7 @@ function simular(c, extra) {
 // Cada parte cuenta apenas la marcas como separada (antes tocaba marcar Ahorro e Imprevistos)
 const separado = x => x.sep || (x.ok ? { ahorro: true, imprev: true } : {});
 const ahorrado = () => suma(Object.values(S.q).filter(x => separado(x).ahorro), x => x.plan.ahorro) - suma(S.pagos.filter(p => p.c === 'ahorro'), p => p.m);
-const fondo = () => suma(Object.values(S.q).filter(x => separado(x).imprev), x => x.plan.imprev) - suma(S.pagos.filter(p => p.c === 'imprevistos'), p => p.m);
+const fondo = () => suma(Object.values(S.q).filter(x => separado(x).imprev), x => x.plan.imprev) - suma(S.pagos.filter(p => IMPREV.includes(p.c)), p => p.m);
 const vencidos = () => creditos().filter(c => activa(c) && vence(c).dias < 0);
 function control(k) {
   const x = S.q[k]; if (!x) return null;
@@ -190,7 +211,9 @@ function leerNombre(t) {
 }
 function clasificar(n) {
   const t = simple(n);
-  if (Object.hasOwn(S.mem, t)) return S.mem[t];
+  if (Object.hasOwn(S.mem, t) && CATS[S.mem[t]]) return S.mem[t];
+  const u = S.cats.find(c => t.includes(simple(c.n)));
+  if (u) return u.id;
   return Object.keys(PALABRAS).find(c => new RegExp(`\\b(${PALABRAS[c]})s?\\b`).test(t)) || 'otros';
 }
 

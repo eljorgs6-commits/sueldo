@@ -1,4 +1,6 @@
 let vista = 'hoy', W = null, cubrir = null, destIng = 'repartir';
+// Lo que vas escribiendo en el cuadro de registro (para no perderlo al cambiar de pestaña)
+let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro' }, NC = null;
 
 const EMOJIS = [
   [/arriendo|alquiler/, '🏠'], [/servicio|\bluz\b/, '💡'], [/comida|mercado/, '🍽️'], [/pasaje/, '🚌'], [/gusto|ocio/, '🎉'],
@@ -10,6 +12,7 @@ const EMOJIS = [
 const emo = (n, otro = '💸') => (EMOJIS.find(e => e[0].test(simple(n))) || [0, otro])[1];
 // Cuadrito redondeado con el emoji, como en las apps de bancos
 const ico = (e, tono = '') => `<span class="ico ${tono}" aria-hidden="true">${e}</span>`;
+const ecat = c => CATS[c]?.[2] || emo(CATS[c]?.[0] || '', '💸');
 const fecha2 = f => { const d = enFechaV(f); return `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`; };
 const enFechaV = f => new Date(f + 'T12:00');
 // Cómo se aparta cada recibo o crédito
@@ -47,7 +50,7 @@ function vGuia() {
 
 // Las cinco partes que se pueden gastar o mover
 const PARTE = {
-  comida: ['Comida', ['comida']], pasajes: ['Pasajes', ['pasajes']], gustos: ['Gustos', ['ocio', 'ropa', 'otros']],
+  comida: ['Comida', true], pasajes: ['Pasajes', true], gustos: ['Gustos', true],
   ahorro: ['Ahorro'], imprev: ['Imprevistos']
 };
 function dividir(x) {
@@ -57,7 +60,7 @@ function dividir(x) {
 }
 function queda(k, id) {
   const v = dividir(quincena(k))[id];
-  return PARTE[id][1] ? v - gasto(k, PARTE[id][1]) : v;
+  return PARTE[id][1] ? v - gasto(k, catsDe(id)) : v;
 }
 
 function listaSeparar(x, k) {
@@ -123,18 +126,61 @@ function vCubrir() {
     || '<p class="m">No queda plata libre en otras partes esta quincena.</p>'}
     <button data-a="cubrir" data-v="">Dejarlo en negativo por ahora</button></div>`;
 }
-function vIngresos() {
-  const k = actual(), l = ingresosDe(k), [ah, im] = MODOS[S.modo].slice(2);
+// ===== Cuadro para registrar un gasto o un ingreso =====
+const PICKABLE = ['comida', 'pasajes', 'ocio', 'ropa', 'otros', 'imprevistos'];
+const NOMBRE_PARTE = { comida: '🍽️ Comida', pasajes: '🚌 Pasajes', gustos: '🎉 Gustos', imprev: '🩹 Imprevistos' };
+const tile = (a, id, n, e, col, on) => `<button class="tile" data-a="${a}" data-v="${html(id)}" aria-pressed="${on}" style="--cc:${col || '#7B55C9'}"><span class="ico">${e}</span><span>${html(n)}</span></button>`;
+function vRegistro() {
+  const g = R.tipo === 'gasto', k = actual(), l = ingresosDe(k), [ah, im] = MODOS[S.modo].slice(2);
   const OPS = [['repartir', '⚖️ Repartir', `${ah}% ahorro, ${im}% imprevistos y el resto a gustos`], ['ahorro', '🐷 Ahorro', ''], ['gustos', '🎉 Gustos', ''], ['imprev', '🩹 Imprevistos', '']];
-  return `<details class="k" id="dIng"><summary><b>💰 ¿Te entró otra plata?</b>${l.length ? `<span class="pill">${pesos(suma(l, i => i.m))}</span>` : ''}</summary>
-    <div class="g" style="margin-top:12px"><p class="m">Ventas, trabajos extra, regalos o devoluciones. Lo sumo a esta quincena.</p>
-    <input id="ing" placeholder="venta 80 mil" aria-label="Qué te entró y cuánto">
-    <span class="m">¿A dónde va?</span><div class="chips">${OPS.map(([v, t]) => `<button data-a="inga" data-v="${v}" aria-pressed="${v === destIng}">${t}</button>`).join('')}</div>
+  const tiles = g ? [...PICKABLE, ...S.cats.map(c => c.id)].map(c => tile('rcat', c, CATS[c][0], ecat(c), CATS[c][1], c === R.cat))
+    : Object.entries(FUENTES).map(([id, f]) => tile('rfuente', id, f[0], f[1], f[2] || '#2F8F55', id === R.fuente));
+  return `<div class="k g" id="registro">
+    <div class="seg"><button data-a="rtipo" data-v="gasto" aria-pressed="${g}">💸 Gasto</button><button data-a="rtipo" data-v="ingreso" aria-pressed="${!g}">💰 Ingreso</button></div>
+    <input id="${g ? 'pago' : 'ing'}" class="grande" value="${html(R.n)}" placeholder="${g ? '¿En qué fue? Ej: tenis 180 mil' : '¿De dónde vino? Ej: venta 80 mil'}" aria-label="${g ? 'En qué fue' : 'De dónde vino'}">
+    <label class="plata"><span>$</span><input id="rm" class="din" inputmode="numeric" placeholder="0" value="${html(R.m)}" aria-label="Valor"></label>
+    <span class="m">${g ? 'Selecciona una categoría (o la adivino por el nombre)' : '¿De dónde viene esa plata?'}</span>
+    <div class="tiles">${tiles.join('')}<button class="tile mas" data-a="nuevaCat" data-v="${R.tipo}"><span class="ico">＋</span><span>Agregar</span></button></div>
+    ${g ? `<div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div>`
+    : `<span class="m">¿A dónde lo mando?</span><div class="chips">${OPS.map(([v, t]) => `<button data-a="inga" data-v="${v}" aria-pressed="${v === destIng}">${t}</button>`).join('')}</div>
     <p class="m" id="ingnota">${OPS.find(o => o[0] === destIng)[2] || 'Todo va a esa parte.'}</p>
-    <button class="p" data-a="ingreso">💰 Registrar ingreso</button>
-    ${l.map(i => `<div class="f it">${ico(emo(i.n, '💰'), 'ok')}<span style="flex:1"><b>${html(i.n)}</b><br><span class="m">${fecha2(i.f)} · ${[i.r.ahorro && 'Ahorro', i.r.imprev && 'Imprevistos', i.r.gustos && 'Gustos'].filter(Boolean).join(', ')}</span></span><b class="monto">+${pesos(i.m)}</b><button class="chico" data-a="quitaIngreso" data-v="${html(i.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}
-    ${S.q[k] ? '' : '<p class="m">Todavía no registras el sueldo de esta quincena. El ingreso queda guardado y se suma apenas lo registres.</p>'}</div></details>`;
+    <button class="p" data-a="ingreso">💰 Guardar ingreso</button>
+    ${S.q[k] ? '' : '<p class="m">Todavía no registras el sueldo de esta quincena. El ingreso queda guardado y se suma apenas lo registres.</p>'}
+    ${l.length ? `<b style="margin-top:6px">Ingresos de esta quincena · ${pesos(suma(l, i => i.m))}</b>` : ''}
+    ${l.map(i => `<div class="f it">${ico((FUENTES[i.t] || FUENTES.f_otro)[1], 'ok')}<span style="flex:1"><b>${html(i.n)}</b><br><span class="m">${fecha2(i.f)} · ${[i.r.ahorro && 'Ahorro', i.r.imprev && 'Imprevistos', i.r.gustos && 'Gustos'].filter(Boolean).join(', ')}</span></span><b class="monto">+${pesos(i.m)}</b><button class="chico" data-a="quitaIngreso" data-v="${html(i.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}`}
+  </div>`;
 }
+
+// ===== Pantalla para crear una categoría propia =====
+const ICONOS = {
+  Comida: '🍔 hamburguesa comida rapida|🍕 pizza|🌮 taco mexicana|🍣 sushi|🍝 pasta|🥗 ensalada saludable|🍗 pollo|🍰 postre torta|🍜 sopa|🥘 almuerzo corrientazo|🍟 papas|🍩 dona|🥐 pan panaderia|🍎 fruta|🧁 ponque|☕ cafe tinto|🧃 jugo|🍺 cerveza|🍷 vino trago|🛒 mercado supermercado|🍽️ restaurante comida|🥩 carne|🍳 desayuno|🍦 helado',
+  Transporte: '🚗 carro|🚌 bus|🚇 metro transmilenio|🚕 taxi uber didi|🛵 domicilio moto|🏍️ moto|🚲 bicicleta cicla|✈️ avion vuelo viaje|🚆 tren|⛽ gasolina tanqueo|🅿️ parqueadero|🛣️ peaje|🔧 taller mecanico|🛞 llanta',
+  Hogar: '🏠 casa arriendo|💡 luz energia|💧 agua|🔥 gas|📶 internet wifi|📱 celular plan|🧹 aseo limpieza|🛋️ muebles|🧺 lavanderia ropa|🔨 arreglos herramienta|🪴 plantas|🐶 perro mascota|🐱 gato mascota|👶 bebe pañales|🧒 niños hijos colegio|🔑 administracion',
+  Salud: '💊 drogueria medicina farmacia|🏥 medico hospital eps|🦷 odontologo dientes|👓 gafas optica|💪 gimnasio gym|🧴 cuidado personal crema|💇 peluqueria barberia corte|💅 uñas belleza|🧘 yoga bienestar|🩺 cita medica|🧠 terapia psicologo',
+  Ocio: '🎬 cine pelicula|📺 netflix streaming television|🎵 musica spotify|🎮 videojuegos juegos|🎉 fiesta rumba|🍻 salida bar amigos|⚽ futbol deporte|🎟️ concierto evento boleta|📚 libros|🎨 arte|🏖️ playa vacaciones paseo|🎁 regalo|❤️ pareja novia novio cita|🎂 cumpleaños|🎲 apuestas loteria',
+  Compras: '👕 ropa camiseta|👟 tenis zapatos|👜 bolso cartera|⌚ reloj|💻 computador portatil|🎧 audifonos tecnologia|🛍️ compras tienda|💄 maquillaje|🕶️ gafas accesorios|📦 pedido paquete envio|🧸 juguetes|🏷️ etiqueta otro',
+  Plata: '💼 trabajo salario sueldo|💰 plata ingreso|💵 efectivo|💳 tarjeta credito|🏦 banco|🐷 ahorro alcancia|📈 inversion|🧾 recibo factura|🎓 estudio universidad curso|🤝 prestamo deuda|↩️ devolucion reembolso|⭐ favorito|📌 pendiente|🏪 negocio emprendimiento|🚚 importacion proveedor'
+};
+const LISTA_ICONOS = Object.entries(ICONOS).flatMap(([g, t]) => t.split('|').map(x => { const [e, ...k] = x.split(' '); return [e, g, k.join(' ')]; }));
+// En minúscula para que la paleta de estilos.css no los cambie
+const COLORES = ['#7b55c9', '#5b6bc0', '#2b6cb0', '#3fa7c4', '#2f8f55', '#7cb342', '#d9a21b', '#f7a03c', '#e07b1a', '#d9584f', '#b0357a', '#8a6a2f', '#607d8b'];
+const sugerir = n => { const t = simple(n).split(/\s+/).filter(w => w.length > 2); return t.length ? LISTA_ICONOS.filter(x => t.some(w => x[2].includes(w) || w.includes(x[2].split(' ')[0]))).slice(0, 6).map(x => x[0]) : []; };
+function vNueva() {
+  const g = NC.tipo === 'gasto', sug = sugerir(NC.n);
+  return `<div class="h"><div class="f"><button class="redondo" data-a="volverReg" aria-label="Volver">‹</button><b style="font-size:20px;flex:1">Nueva categoría</b><span class="pill">${g ? 'Gasto' : 'Ingreso'}</span></div></div>
+  <div class="k g">
+    <div class="vista" id="ncver" style="--cc:${NC.col}"><span class="ico">${NC.e}</span><b id="ncnom">${html(NC.n) || 'Tu categoría'}</b></div>
+    <label class="m" for="ncn">Nombre de la categoría *</label><input id="ncn" value="${html(NC.n)}" placeholder="${g ? 'Ej. Gimnasio, Mascota, Netflix' : 'Ej. Freelance, Ventas de relojes'}" maxlength="30">
+    <div class="sug" id="ncsug" ${sug.length ? '' : 'hidden'}><span class="m">✨ Sugerencias</span><div>${sug.map(e => `<button data-a="ncico" data-v="${e}">${e}</button>`).join('')}</div></div>
+    <span class="m">Color</span><div class="colores">${COLORES.map(c => `<button data-a="nccol" data-v="${c}" style="background:${c}" aria-pressed="${c === NC.col}" aria-label="Color"></button>`).join('')}</div>
+    ${g ? `<span class="m">¿De qué parte de tu plata sale?</span><div class="chips">${Object.entries(NOMBRE_PARTE).map(([p, t]) => `<button data-a="ncparte" data-v="${p}" aria-pressed="${p === NC.p}">${t}</button>`).join('')}</div>` : ''}
+  </div>
+  <div class="k g"><h2>Elige un ícono</h2><input id="ncb" placeholder="🔍 Buscar: taxi, perro, gimnasio…" aria-label="Buscar ícono">
+    <div class="chips tabs">${['Todos', ...Object.keys(ICONOS)].map((t, i) => `<button data-a="nctab" data-v="${t}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+    <div class="iconos">${LISTA_ICONOS.map(([e, gr, kw]) => `<button data-a="ncico" data-v="${e}" data-g="${gr}" data-k="${kw}" aria-pressed="${e === NC.e}">${e}</button>`).join('')}</div></div>
+  <div class="k g" style="background:none;border:0;box-shadow:none;padding:0 0 8px"><button class="p" data-a="crearCat">✅ Crear categoría</button></div>`;
+}
+
 function vMover() {
   const k = actual(), op = el => Object.keys(PARTE).map(id => `<option value="${id}" ${id === el ? 'selected' : ''}>${emo(PARTE[id][0])} ${PARTE[id][0]}: ${pesos(queda(k, id))}</option>`).join('');
   return `<details class="k" id="dMover"><summary><b>🎚️ Mover plata de una parte a otra</b></summary><div class="g" style="margin-top:12px">
@@ -187,10 +233,8 @@ function vHoy() {
   ${vSeparar()}
   ${hay ? '' : sueldo}
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
-  <div class="k g"><label for="pago"><b>🛍️ ¿Qué quieres comprar o qué pagaste?</b></label><input id="pago" placeholder="tenis 180 mil">
-    <div class="d"><button class="p" data-a="puedo">🤔 ¿Puedo?</button><button data-a="pago">✅ Ya lo pagué</button></div><div id="resp" aria-live="polite"></div></div>
+  ${vRegistro()}
   ${t.hay ? vSaldos(filas) : ''}
-  ${vIngresos()}
   ${hay ? vMover() : ''}
   <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
   <div class="k"><div class="f"><h2>${meta.total ? `${emo(meta.n, '🎯')} ${html(meta.n || 'Tu meta')}` : '🐷 Tu ahorro'}</h2><b>${pesos(ah)}</b></div>${meta.total ? `<div class="bar"><i style="width:${Math.min(100, ah / meta.total * 100)}%;background:#2F8F55"></i></div>
@@ -236,12 +280,12 @@ function vDatos() {
   return `<div class="h"><span class="m">🐷 Llevas ahorrado</span><div class="num">${pesos(ahorrado())}</div><div style="margin-top:14px">${barras(seis, 84, true)}</div></div>
   <div class="k"><h2>🧭 A dónde va tu quincena</h2><div class="stack">${partes.map(x => `<i style="width:${x[1] / tot * 100}%;background:${x[2]}"></i>`).join('')}</div>
     ${partes.map(x => `<div class="f" style="padding-top:8px"><span><i class="pt" style="background:${x[2]}"></i>${emo(x[0])} ${x[0]}</span><span>${pesos(x[1])} <span class="m">${Math.round(x[1] / tot * 100)}%</span></span></div>`).join('')}</div>
-  <div class="k"><h2>📊 En qué gastas esta quincena</h2>${cats.map(([c, g, v]) => `<div class="f"><span>${emo(CATS[c][0])} ${CATS[c][0]}</span><b>${pesos(g)}</b></div><div class="bar"><i style="width:${g / mc * 100}%;background:${CATS[c][1]}"></i></div><p class="m">La pasada completa: ${pesos(v)}</p>`).join('') || '<p class="m">Registra un pago para empezar.</p>'}</div>
+  <div class="k"><h2>📊 En qué gastas esta quincena</h2>${cats.map(([c, g, v]) => `<div class="f"><span>${ecat(c)} ${CATS[c][0]}</span><b>${pesos(g)}</b></div><div class="bar"><i style="width:${g / mc * 100}%;background:${CATS[c][1]}"></i></div><p class="m">La pasada completa: ${pesos(v)}</p>`).join('') || '<p class="m">Registra un pago para empezar.</p>'}</div>
   <div class="k"><h2>🔥 Tus días más caros</h2>${barras(sem, 70)}</div>
   <div class="k"><h2>🔁 Lo que se repite</h2>${rec.map(r => `<div class="f it"><span>${html(r[0])}</span><b>${pesos(r[1])} al mes</b></div>`).join('') || '<p class="m">Aquí saldrán los pagos que hagas en dos meses distintos.</p>'}</div>
   <div class="k"><h2>🏅 Tu control en ${a}</h2><div class="anio">${MESES.map((m, i) => `<div>${m}<div>${[1, 2].map(q => { const v = control(`${a}-${dd(i + 1)}-${q}`); return `<b class="${v === null ? '' : v >= 80 ? 'bien' : v >= 50 ? 'ojo' : 'mal'}">${v === null ? '–' : v}</b>`; }).join('')}</div></div>`).join('')}</div></div>
-  <div class="k"><h2>🧾 Últimos pagos</h2>${pagos.map(x => `<div class="it"><div class="f"><span>${emo(CATS[x.c][0])} ${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b></div>
-    <div class="f" style="margin-top:6px">${x.cu ? `<span class="m">${CATS[x.c][0]}</span>` : `<select data-pago="${html(x.id)}" aria-label="Categoría">${Object.keys(CATS).map(c => `<option value="${c}" ${c === x.c ? 'selected' : ''}>${emo(CATS[c][0])} ${CATS[c][0]}</option>`).join('')}</select>`}<button data-a="quitaPago" data-v="${html(x.id)}">Borrar</button></div></div>`).join('') || '<p class="m">Todavía no hay pagos.</p>'}</div>
+  <div class="k"><h2>🧾 Últimos pagos</h2>${pagos.map(x => `<div class="it"><div class="f"><span>${ecat(x.c)} ${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b></div>
+    <div class="f" style="margin-top:6px">${x.cu ? `<span class="m">${CATS[x.c][0]}</span>` : `<select data-pago="${html(x.id)}" aria-label="Categoría">${Object.keys(CATS).map(c => `<option value="${c}" ${c === x.c ? 'selected' : ''}>${ecat(c)} ${CATS[c][0]}</option>`).join('')}</select>`}<button data-a="quitaPago" data-v="${html(x.id)}">Borrar</button></div></div>`).join('') || '<p class="m">Todavía no hay pagos.</p>'}</div>
   <div class="k g"><h2>🔒 Respaldo</h2><p class="m">Guárdalo en Notas cada quincena. Tiene tus montos, no lo compartas.</p><button data-a="copiar">Copiar mis datos</button><textarea id="datos" rows="2" placeholder="Pega aquí un respaldo" aria-label="Respaldo"></textarea><button data-a="restaurar">Restaurar</button></div>`;
 }
 

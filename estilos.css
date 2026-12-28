@@ -142,3 +142,38 @@ nav [aria-pressed=true]{background:var(--b);color:var(--bt)}
 .botones3{display:grid;grid-template-columns:1fr 1.4fr 1.3fr;gap:6px;margin-top:8px}
 .botones3 button,.botones3 input{min-height:40px;padding:6px;font-size:14px;background:#ffffffD9;border:0;color:#2B1700;border-radius:12px;width:100%}
 body.en-prueba header{border-bottom:4px solid var(--n)}
+
+/* ===== Cuadro de registro (Gasto / Ingreso) ===== */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:99px;background:var(--campo);border:1px solid var(--l)}
+.seg button{min-height:42px;border-radius:99px;background:none;color:var(--s)}
+.seg [aria-pressed=true]{background:linear-gradient(135deg,#7B55C9,#4A2A86);color:#fff;box-shadow:var(--brillo)}
+.grande{font-size:18px!important;font-weight:600;border:0!important;background:none!important;padding:8px 2px!important;box-shadow:none!important}
+.plata{display:flex;align-items:center;gap:6px;font-size:40px;font-weight:600;color:var(--s);letter-spacing:-1px}
+.plata input{font-size:40px!important;font-weight:600;border:0;background:none;padding:0;letter-spacing:-1px;box-shadow:none!important;width:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;min-height:96px;border-radius:18px;background:var(--campo);border:1.5px solid var(--l);color:var(--t);font-weight:600;font-size:13px;line-height:1.2;text-align:center}
+.tile>span:last-child{overflow:hidden;text-overflow:ellipsis;max-width:100%;overflow-wrap:anywhere}
+.tile[aria-pressed=true]{background:var(--cc);border-color:var(--cc);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--cc) 45%,transparent)}
+.tile[aria-pressed=true] .ico{background:#ffffff33}
+.tile.adivina{border-style:dashed;border-color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--campo));color:var(--t);box-shadow:none}
+.tile.adivina .ico{background:color-mix(in srgb,var(--cc) 25%,transparent)}
+.tile.mas{border-style:dashed;color:var(--s)}
+.ico[style*="--cc"],.tile .ico{background:color-mix(in srgb,var(--cc,#7B55C9) 20%,transparent)}
+.tile.mas .ico{background:var(--b);color:var(--bt);font-size:24px}
+
+/* ===== Nueva categoría ===== */
+.redondo{width:44px;min-height:44px;padding:0;border-radius:50%;font-size:26px;line-height:1}
+.vista{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 4px}
+.vista .ico{width:84px;height:84px;border-radius:26px;font-size:44px;background:color-mix(in srgb,var(--cc) 25%,transparent);border:2px dashed var(--cc)}
+.sug{display:grid;gap:6px;padding:12px;border-radius:16px;background:var(--b)}
+.sug div{display:flex;flex-wrap:wrap;gap:6px}
+.sug button{min-height:44px;width:48px;padding:0;font-size:24px;background:var(--k)}
+.colores{display:flex;flex-wrap:wrap;gap:8px}
+.colores button{width:38px;min-height:38px;height:38px;padding:0;border-radius:12px;border:3px solid transparent}
+.colores [aria-pressed=true]{border-color:var(--t);box-shadow:0 0 0 2px var(--k) inset}
+.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none}
+.iconos{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.iconos button{min-height:52px;padding:0;font-size:26px;background:var(--campo);border:1.5px solid var(--l);border-radius:14px}
+.iconos [aria-pressed=true]{border-color:var(--c1);background:var(--b);box-shadow:0 0 0 3px #6B46B533}
