@@ -6,15 +6,15 @@ const conMillones = t => numerosHablados(t).replace(/(\d+(?:[.,]\d+)?)\s*mill[o�
 function abrirGuia() {
   const de = id => { const c = cuentaDe(id); return { m: c?.m || 0, d: c?.d || 0, q: c?.q || 0 }; };
   const pf = S.perfil || {};
-  W = { i: 0, d: { foco: pf.foco || '', fugas: [...(pf.fugas || [])], registro: pf.registro || '', mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: (m => ({ n: m?.n || '', total: m?.total || 0 }))(metasActivas()[0]), arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
+  W = { i: 0, d: { foco: pf.foco || '', fugas: [...(pf.fugas || [])], registro: pf.registro || '', mes: S.mes, comida: S.comida, pasajes: S.pasajes, modo: S.modo, meta: (m => ({ n: m?.n || '', total: m?.total || 0, f: m?.f || '' }))(metasActivas()[0]), arriendo: de('arriendo'), servicios: de('servicios'), otros: de('otros') } };
 }
 function cerrarGuia() {
   const d = W.d;
   Object.assign(S, { mes: d.mes, comida: d.comida, pasajes: d.pasajes, modo: d.modo, perfil: { foco: d.foco, fugas: d.fugas, registro: d.registro } });
   // La meta de las preguntas iniciales es tu primera meta
   const m1 = metasActivas()[0];
-  if (d.meta.total && m1) Object.assign(m1, { n: d.meta.n || m1.n, total: d.meta.total, e: emo(d.meta.n || m1.n, '🎯') });
-  else if (d.meta.total) S.metas.push({ id: uid(), n: d.meta.n || 'Mi meta', e: emo(d.meta.n, '🎯'), total: d.meta.total, f: '', ya: 0, ap: 0 });
+  if (d.meta.total && m1) Object.assign(m1, { n: d.meta.n || m1.n, total: d.meta.total, e: emo(d.meta.n || m1.n, '🎯'), f: d.meta.f || '', ini: m1.ini || actual() });
+  else if (d.meta.total) S.metas.push({ id: uid(), n: d.meta.n || 'Mi meta', e: emo(d.meta.n, '🎯'), total: d.meta.total, f: d.meta.f || '', ya: 0, ap: 0, ini: actual() });
   // Crea las categorías de lo que dijiste que se te va la plata
   d.fugas.forEach(f => {
     const [n, e, p, col, k] = FUGAS[f];
@@ -32,6 +32,9 @@ function cerrarGuia() {
     }
   }
   W = null; vista = 'hoy'; recalcular(); listo(); scrollTo(0, 0); atender();
+  // Si pusiste meta con fecha, te digo de una cuánto se aparta
+  const mf = d.meta.total && d.meta.f && metasActivas().find(x => x.f === d.meta.f && x.total === d.meta.total);
+  if (mf) { const c = cuotaMeta(mf) || metasDe(actual())[mf.id]; if (c) toast(`🎯 ${mf.n}: se apartan ${pesos(c)} cada quincena, solos`); }
 }
 
 // Lee el nombre y el valor de un gasto. "forz" trae el valor y la categoría del cuadro de registro.
@@ -271,13 +274,19 @@ Object.assign(ACC, {
       if (m && (d < 1 || d > 31)) return toast('Escribe el día de pago, del 1 al 31');
       W.d[c] = { m, d, q: Number($('gq').value) || 0 };
     }
-    if (tipo === 'meta') W.d.meta = { n: $('gn').value.trim(), total: m };
+    if (tipo === 'meta') {
+      const f = $('gf')?.value || '';
+      if (m && f && f <= hoyF()) return toast('La fecha tiene que ser después de hoy');
+      if (m && !f && !confirm('No le pusiste fecha a tu meta. Sin fecha no puedo calcular cuánto apartar cada quincena.\n\n¿Seguir sin fecha? (Puedes ponérsela después)')) return;
+      W.d.meta = { n: $('gn').value.trim(), total: m, f };
+    }
     if (tipo === 'una' && !W.d[c]) return toast('Elige una opción 👆');
     if (c === 'mes' && !m) return toast('Escribe cuánto ganas al mes');
     if (++W.i >= (W.solo || PASOS.length)) return cerrarGuia();
     pintar(); scrollTo(0, 0);
   },
   puedo, pasar, cerrar, ingreso, transferir, dictar,
+  gplazo(v) { $('gf').value = sumar(hoyF(), Number(v)); marcarTiles('gplazo', v); $('gprev').innerHTML = previaGuia(); },
   gop(v) {
     const [c, , , , tipo] = PASOS[W.i];
     if (tipo === 'una') W.d[c] = v;

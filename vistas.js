@@ -37,7 +37,7 @@ const PASOS = [
   ['pasajes', '🚌', '¿Cuánto gastas en <em>pasajes</em> al mes?', 'Bus, taxi, aplicaciones o gasolina.', 'm'],
   ['otros', '📦', '¿<em>Otros</em> pagos fijos al mes?', 'Estudio, salud o ayuda a la familia. Después puedes agregar más en Ajustes, y los créditos van en su pestaña.', 'md'],
   ['modo', '🐷', '¿Qué tan <em>fuerte</em> quieres ahorrar?', 'Con esto calculo los porcentajes por ti.', 'modo'],
-  ['meta', '🎯', '¿Para qué quieres <em>ahorrar</em>?', 'Puedes dejarlo vacío y ponerlo después.', 'meta']
+  ['meta', '🎯', '¿Para qué quieres <em>ahorrar</em>?', 'Dime qué, cuánto y para cuándo, y te digo cuánto apartar cada quincena. Si todavía no tienes una meta, déjalo vacío.', 'meta']
 ];
 const OPCIONES = {
   foco: [['saber', '🧠', 'Saber exactamente a dónde va mi plata'], ['menos', '🙅', 'Gastar menos en cosas que no necesito'], ['calma', '😌', 'Dejar de estresarme por la plata'], ['meta', '💰', 'Empezar a ahorrar para algo específico']],
@@ -57,6 +57,20 @@ const NOMBRES = { arriendo: 'Arriendo', servicios: 'Servicios', otros: 'Otros fi
 const ICONO_MODO = { suave: '🌱', normal: '⚖️', fuerte: '💪' };
 const dinero = (id, v, ph = '0') => `<input id="${id}" class="din" inputmode="numeric" placeholder="${ph}" value="${v ? miles(v) : ''}">`;
 
+// En la pregunta de la meta: cuánto apartarías cada quincena mientras escribes
+function previaGuia() {
+  const d = W?.d || {}, total = $('gm') ? num($('gm').value) : d.meta?.total || 0, f = $('gf')?.value ?? d.meta?.f ?? '';
+  if (!total) return '💡 Escribe cuánto necesitas y para cuándo, y te digo cuánto apartar.';
+  if (!f) return '💡 Elige para cuándo lo quieres y te digo cuánto apartar cada quincena.';
+  if (f <= hoyF()) return '⚠️ La fecha tiene que ser después de hoy.';
+  const n = Math.max(1, turnosMeta({ total, f, ritmo: 'q' }, actual())), c = Math.ceil(total / n);
+  // Lo que te queda libre en la quincena después de lo fijo, la comida y los pasajes
+  const libre = ((d.mes || 0) - ['arriendo', 'servicios', 'otros'].reduce((s, k) => s + (d[k]?.m || 0), 0) - (d.comida || 0) - (d.pasajes || 0)) / 2;
+  const mucho = d.mes && c > Math.max(0, libre) * 0.45;
+  return `⚙️ Apartarías <b>${pesos(c)}</b> cada quincena (${n} ${n === 1 ? 'quincena' : 'quincenas'}) hasta el ${fecha2(f)}. Rinde lo separa solo.${mucho ? '<br>⚠️ Es bastante para tu sueldo. Si le das más tiempo, apartas menos cada vez.' : ''}`;
+}
+document.addEventListener('input', e => { if (/^(gm|gf)$/.test(e.target.id) && $('gprev')) $('gprev').innerHTML = previaGuia(); });
+document.addEventListener('change', e => { if (e.target.id === 'gf' && $('gprev')) $('gprev').innerHTML = previaGuia(); });
 function vGuia() {
   const [c, e, t, sub, tipo] = PASOS[W.i], d = W.d;
   let campo = '';
@@ -69,7 +83,9 @@ function vGuia() {
   if (tipo === 'md') campo = `<span class="m">Valor al mes</span>${grande(d[c].m)}<label class="m" for="gd">📅 ¿Qué día se paga? (1 a 31)</label><input id="gd" inputmode="numeric" placeholder="5" value="${d[c].d || ''}">
     <label class="m" for="gq">✂️ ¿Cómo quieres apartarlo?</label>${selPago('gq', d[c].q)}<p class="m">Si lo pagas de una, escoge la quincena del sueldo con el que lo vas a pagar.</p>`;
   if (tipo === 'modo') campo = Object.entries(MODOS).map(([k, m]) => `<button class="op" data-a="modo" data-v="${k}" aria-pressed="${d.modo === k}">${ico(ICONO_MODO[k])}<span><b>${m[0]}</b><br>${m[1]}<br><span class="m">De lo que sobra: ${m[2]}% ahorro, ${m[3]}% imprevistos, ${100 - m[2] - m[3]}% gustos</span></span></button>`).join('');
-  if (tipo === 'meta') campo = `<label class="m" for="gn">Tu meta</label><input id="gn" placeholder="Viaje" value="${html(d.meta.n)}"><span class="m">¿Cuánto necesitas?</span>${grande(d.meta.total)}`;
+  if (tipo === 'meta') campo = `<label class="m" for="gn">Tu meta</label><input id="gn" placeholder="Viaje" value="${html(d.meta.n)}"><span class="m">¿Cuánto necesitas?</span>${grande(d.meta.total)}
+    <span class="m">¿Para cuándo lo quieres?</span><div class="chips">${[[90, '3 meses'], [180, '6 meses'], [365, '1 año'], [730, '2 años']].map(([dd, t]) => `<button data-a="gplazo" data-v="${dd}">${t}</button>`).join('')}</div>
+    <input type="date" id="gf" value="${d.meta.f || ''}" aria-label="Fecha de la meta"><p class="previa" id="gprev">${previaGuia()}</p>`;
   const n = W.i + 1, tot = W.solo || PASOS.length;
   return `<div class="guia">
     <div class="f"><button class="redondo gris" data-a="atras" aria-label="${W.i ? 'Atrás' : 'Cancelar'}" ${W.i || S.mes ? '' : 'hidden'}>‹</button><span class="progreso" style="--p:${n / tot * 100}%"><i></i>${n}/${tot}</span></div>
