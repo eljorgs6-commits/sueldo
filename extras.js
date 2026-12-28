@@ -196,7 +196,7 @@ document.addEventListener('input', e => {
   busqueda = e.target.value;
   let t = pintarColor(resultadosBusqueda());
   if (oculto()) t = t.replace(/\$\d[\d.]*/g, () => '$•••');
-  $('busres').innerHTML = t; iconizar($('busres'));
+  $('busres').innerHTML = t;
 });
 
 // ---------- 🔒 PIN ----------

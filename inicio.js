@@ -31,7 +31,8 @@ function pintar() {
   if (!W && vista !== 'ajustes') t = tapar(t);
   $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
   abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
-  iconizar($('app'));
+  // Estilo B: emojis en el contenido; íconos de línea solo en el menú, el encabezado y las filas de Ajustes
+  document.querySelectorAll('#app .ico.ios').forEach(iconizar);
 
   // Encabezado y menú
   document.body.classList.toggle('en-prueba', PRUEBA);
@@ -49,7 +50,6 @@ function pintar() {
   $('hoja').innerHTML = hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Anotar"><div class="asa" aria-hidden="true"></div>${h}</div>` : '';
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
-  iconizar($('hoja'));
 
   // Botón ＋ (no sale en las preguntas, en la hoja ni en Ajustes)
   $('fab').hidden = !!W || !!hoja || ['nueva', 'auto', 'ajustes'].includes(vista) || !S.mes;

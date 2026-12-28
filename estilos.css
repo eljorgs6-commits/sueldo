@@ -411,3 +411,13 @@ nav [aria-pressed=true] svg.i{color:var(--c1)}
 #carga .barra-c i{width:0;transform:none;animation:llena-c 1.4s .55s ease-in-out forwards}
 @keyframes cae-moneda{0%{transform:translateY(-140px);opacity:0}45%{opacity:1}60%{transform:translateY(0)}72%{transform:translateY(-14px)}84%{transform:translateY(0)}92%{transform:translateY(-4px)}100%{transform:translateY(0)}}
 @keyframes llena-c{from{width:0}to{width:100%}}
+
+/* ===== Estilo B: emoji solo, sin cuadrito ===== */
+.ico:not(.ios){background:none!important;width:30px;height:auto;font-size:23px;border-radius:0;color:inherit}
+.ico.ios{background:var(--cc,#7b55c9)!important;width:32px;height:32px;border-radius:9px;color:#fff}
+.tile .ico{background:none!important;font-size:28px;width:auto;height:auto}
+.tile[aria-pressed=true] .ico,.tile.adivina .ico{background:none!important}
+.tile.mas .ico{background:none!important;font-size:26px;color:var(--s)}
+.vista .ico{background:none!important;border:0;font-size:56px;width:auto;height:auto}
+.racha-hoy span{font-size:14px}
+.ico.ios svg.i{color:#fff!important}
