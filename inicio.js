@@ -4,7 +4,7 @@
 // Pantallas. Las que tienen nombre salen en el menú de abajo.
 const VISTAS = {
   hoy: ['🏠<br>Hoy', vHoy], calendario: ['📅<br>Calendario', vCalendario], creditos: ['💳<br>Créditos', vCreditos],
-  datos: ['📊<br>Datos', vDatos], consejos: ['💡<br>Consejos', vConsejos], todo: ['🌎<br>Todo', vTodo],
+  datos: ['📊<br>Datos', vDatos], todo: ['🌎<br>Todo', vTodo], consejos: ['', vConsejos],
   ajustes: ['', vAjustes], nueva: ['', vNueva], auto: ['', vAuto]
 };
 // Título que aparece arriba al bajar la pantalla
@@ -43,10 +43,10 @@ function pintar() {
   iconizar($('nav'));
 
   // Hoja que sube desde abajo (anotar, editar o pegar respaldo)
-  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : hoja.tipo === 'empezar' ? vEmpezar() : vRestaurarHoja();
+  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : hoja.tipo === 'empezar' ? vEmpezar() : hoja.tipo === 'consejo' ? vConsejoHoy() : vRestaurarHoja();
   if (hoja && !cont) hoja = null;
   const h = hoja?.tipo === 'restaurar' ? pintarColor(cont) : tapar(pintarColor(cont));
-  pintarEn($('hoja'), hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="${hoja.tipo === 'empezar' ? 'Para empezar bien' : 'Anotar'}"><div class="asa" aria-hidden="true"></div>${h}</div>` : '', false);
+  pintarEn($('hoja'), hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="${{ empezar: 'Para empezar bien', consejo: 'Tu consejo de hoy' }[hoja.tipo] || 'Anotar'}"><div class="asa" aria-hidden="true"></div>${h}</div>` : '', false);
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
 
@@ -114,7 +114,11 @@ leerEnlace();
 (() => {
   const c = $('carga'); if (!c) return;
   const rapido = matchMedia('(prefers-reduced-motion: reduce)').matches || /^#(pago|sueldo|tarjeta|ingreso|puedo|abrir)=/.test(location.hash) || pendiente;
-  setTimeout(() => { c.classList.add('fuera'); setTimeout(() => c.remove(), 450); }, Math.max(0, (rapido ? 900 : 2100) - performance.now()));
+  setTimeout(() => {
+    c.classList.add('fuera'); setTimeout(() => c.remove(), 450);
+    // Si no se abrió desde un atajo, sale el consejo del día
+    if (!rapido) setTimeout(consejoInicial, 700);
+  }, Math.max(0, (rapido ? 900 : 2100) - performance.now()));
 })();
 // Pide "guardado permanente" para que el navegador no borre tus datos por su cuenta.
 // Se pide al abrir y otra vez con tu primer toque (algunos navegadores solo lo dan así).

@@ -298,14 +298,19 @@ Object.assign(ACC, {
     abonando = null; recalcular(true); listo(); toast(antes - libre ? `⚡ Repartí ${pesos(antes - libre)} entre tus metas` : 'Tus metas ya están completas');
   },
   mplazo(v) { $('mt_f').value = Number(v) ? sumar(hoyF(), Number(v)) : ''; marcarTiles('mplazo', v); },
+  mtipo(v) { const e = metaEdit && S.metas.find(x => x.id === metaEdit); if (e) e.pago = v === 'pago'; else MT.pago = v === 'pago'; pintar(); $('dMeta')?.scrollIntoView({ block: 'start' }); },
   guardarMeta() {
     const n = $('mt_n').value.trim(), total = num($('mt_v').value), f = $('mt_f').value, ya = num($('mt_ya').value);
-    if (!n || !total) return toast('Escribe para qué es la meta y cuánto cuesta');
+    const e0 = S.metas.find(x => x.id === metaEdit), pago = e0 ? !!e0.pago : MT.pago;
+    const ritmo = $('mt_ritmo')?.value || 'q', cada = pago ? Number($('mt_cada')?.value || 0) : 0;
+    if (!n || !total) return toast(pago ? 'Escribe para qué gasto es y cuánto calculas que vale' : 'Escribe para qué es la meta y cuánto cuesta');
+    if (pago && !f) return toast('Ponle la fecha en que hay que pagarlo');
     if (f && f <= hoyF()) return toast('La fecha tiene que ser después de hoy');
-    const m = S.metas.find(x => x.id === metaEdit);
-    if (m) Object.assign(m, { n, total, f, ya, e: emo(n, '🎯') });
-    else S.metas.push({ id: uid(), n, e: emo(n, '🎯'), total, f, ya, ap: 0 });
-    metaEdit = null; recalcular(true); listo();
+    const m = e0, extra = { pago: pago || undefined, cada: cada || undefined, ritmo: ritmo === 'q' ? undefined : ritmo };
+    if (m) Object.assign(m, { n, total, f, ya, e: emo(n, pago ? '📆' : '🎯'), ...extra, ini: m.ini || actual() });
+    else S.metas.push({ id: uid(), n, e: emo(n, pago ? '📆' : '🎯'), total, f, ya, ap: 0, ini: actual(), ...extra });
+    S.metas.forEach(x => Object.keys(x).forEach(k => x[k] === undefined && delete x[k]));
+    metaEdit = null; MT.pago = false; recalcular(true); listo();
     const nueva = m || S.metas[S.metas.length - 1], c = cuotaMeta(nueva);
     toast(`🎯 ${n}: ${c ? `se apartan ${pesos(c)} solos esta quincena` : nueva.f ? 'meta guardada' : 'meta guardada. Ponle fecha para que se aparte sola'}`);
   },
@@ -313,6 +318,22 @@ Object.assign(ACC, {
   quitaMeta(v) {
     const m = S.metas.find(x => x.id === v); if (!m || !confirm(`¿Borrar la meta ${m.n}?${m.ap && !m.hecha ? `\n\nLos ${pesos(m.ap)} que le abonaste vuelven a tu ahorro sin asignar.` : ''}`)) return;
     S.metas = S.metas.filter(x => x !== m); recalcular(true); listo();
+  },
+  // Pago apartado (SOAT, impuesto): lo registra y, si se repite, lo deja listo para el próximo
+  metaPagada(v) {
+    const m = S.metas.find(x => x.id === v); if (!m) return;
+    const tiene = sepMeta(m) + m.ap, txt = prompt(`¿Cuánto pagaste de ${m.n}?`, String(m.total)); if (txt === null) return;
+    const valor = num(txt); if (!valor) return toast('Escribe cuánto pagaste');
+    const sep = Math.min(sepMeta(m), valor), ap = Math.min(m.ap, valor - sep), resto = valor - sep - ap;
+    if (sep) S.pagos.push({ id: uid(), n: m.n, m: sep, c: 'metas', f: hoyF() });
+    if (ap) S.pagos.push({ id: uid(), n: `${m.n} (del ahorro)`, m: ap, c: 'ahorro', f: hoyF() });
+    if (resto > 0) S.pagos.push({ id: uid(), n: `${m.n} (lo que faltó)`, m: resto, c: 'otros', f: hoyF() });
+    if (m.cada) {
+      const d = new Date(m.f + 'T12:00'); d.setMonth(d.getMonth() + m.cada);
+      Object.assign(m, { f: fecha(d), ya: 0, ap: 0, desde: mover(actual(), 1), ini: mover(actual(), 1), total: Math.max(m.total, valor) });
+      recalcular(true); listo(); toast(`✅ ${m.n} pagado. 🔁 El próximo es el ${fecha2(m.f)}: empiezo a apartar desde la próxima quincena`);
+    } else { m.hecha = hoyF(); m.ap = 0; recalcular(true); listo(); toast(`✅ ${m.n} pagado${resto > 0 ? `. Faltaron ${pesos(resto)} y los anoté en Otros` : ''}`); }
+    if (tiene > valor) toast(`✅ ${m.n} pagado. Te sobraron ${pesos(tiene - valor)} de lo apartado`);
   },
   metaUsada(v) {
     const m = S.metas.find(x => x.id === v); if (!m) return;

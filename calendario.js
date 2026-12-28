@@ -131,7 +131,7 @@ function vTodo() {
   <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${carita(ct)} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
     ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('🧾', 'Próximo pago', en(l.find(x => x.t === 'pago')), 'calendario')}
     ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
-  ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
+  <button class="k fila enlace consejos-btn" data-a="ver" data-v="consejos"><span class="ico">💡</span><span class="t"><b>Tus consejos</b><span class="m">${c ? html(c[1]) : 'Tu control y el dato de hoy'}</span></span><span class="flecha">›</span></button>
   ${vLogros()}
   ${t.hay ? vSaldos(filas) : ''}
   <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>

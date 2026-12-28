@@ -48,11 +48,14 @@ function vAjustes() {
     fila('mem', '#5b6bc0', '🧠', 'Lo que aprendí de ti', `${mem.length} palabra${mem.length === 1 ? '' : 's'}`, mem.map(([n, c]) => `<div class="f it"><span>${html(n)}<br><span class="m">${ecat(c)} ${CATS[c][0]}</span></span><button class="chico" data-aj="olvidar" data-v="${html(n)}">Olvidar</button></div>`).join('') || '<p class="m">Cuando cambies la categoría de un gasto, la recordaré aquí.</p>')
   ])}
   ${grupo('La app', [
+    fila('emo', '#f7a03c', '😎', 'Emojis', emojisRinde() ? 'De Rinde' : 'Del celular', `<p class="m">Los de Rinde se ven iguales en iPhone y Android. Los del celular son los de tu teléfono (en iPhone, los de Apple).</p>
+      <div class="emo-elige"><button data-aj="emojis" data-v="rinde" aria-pressed="${emojisRinde()}"><span class="muestra">🐷💰🍔</span><b>De Rinde</b></button><button data-aj="emojis" data-v="celular" aria-pressed="${!emojisRinde()}"><span class="muestra sin-dibujo">🐷💰🍔</span><b>Del celular</b></button></div>`),
     fila('tema', '#3fa7c4', '🌗', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema], `<div class="tema">${[['auto', '🌗 Automático'], ['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map(([k, t]) => `<button data-aj="tema" data-v="${k}" aria-pressed="${k === tema}">${t}</button>`).join('')}</div>`),
     `<div class="fila"><span class="ico ios" style="--cc:#8a6a2f">🙈</span><span class="t"><b>Ocultar montos</b><span class="m">Tapa los valores en pantalla</span></span><label class="switch"><input type="checkbox" data-aj-sw="ocultar" ${oculto() ? 'checked' : ''} aria-label="Ocultar montos"></label></div>`,
     `<div class="fila"><span class="ico ios" style="--cc:#c73e3a">🔒</span><span class="t"><b>Bloqueo con PIN</b><span class="m">${pin ? 'Activado: lo pide al abrir Rinde' : 'Desactivado'}</span></span><label class="switch"><input type="checkbox" data-aj-sw="pin" ${pin ? 'checked' : ''} aria-label="Bloqueo con PIN"></label></div>`,
     ...(pin ? [`<button class="fila enlace" data-a="pinCambiar"><span class="ico ios" style="--cc:#8a6a2f">🔢</span><span class="t"><b>Cambiar PIN</b><span class="m">Escribe el actual y luego el nuevo</span></span><span class="flecha">›</span></button>`] : []),
     fila('cal', '#d9584f', '🔔', 'Recordatorios', leerPref('cal', '') ? 'En tu calendario' : 'Agrégalos a tu calendario', vCalendarioRec()),
+    fila('buzon', '#2f8f55', '📥', 'Buzón de Siri', buzon()?.token ? (buzon().error ? '⚠️ Revisa la conexión' : 'Conectado: Siri anota sin abrir Rinde') : 'Para anotar sin abrir Rinde (opcional)', vBuzonAjustes()),
     enlace('auto', '#f7a03c', '⚡', 'Automatizaciones', ANDROID ? 'Anotado automático y voz' : 'Atajos, Siri y anotado automático')
   ])}
   ${grupo('Tus datos', [
@@ -65,7 +68,7 @@ function vAjustes() {
       ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
     fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
   ])}
-  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.6 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.7 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -118,6 +121,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-aj]'); if (!b) return;
   const { aj, v } = b.dataset;
   if (aj === 'tema') { guardarPref('tema', v); aplicarTema(); pintar(); }
+  if (aj === 'emojis') { usarEmojisRinde(v === 'rinde'); pintar(); toast(v === 'rinde' ? '😎 Emojis de Rinde' : '📱 Emojis del celular'); }
   if (aj === 'ocultar') { guardarPref('ocultar', oculto() ? 'no' : 'si'); pintar(); }
   if (aj === 'plan') guardarPlan();
   if (aj === 'olvidar') { delete S.mem[v]; listo(); }

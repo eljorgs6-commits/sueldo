@@ -475,3 +475,20 @@ img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;displa
 .aviso-emp .flecha{font-size:22px;opacity:.5}
 .aviso-emp .ae-x{background:none;border:0;min-height:0;padding:6px 8px;opacity:.5;font-size:15px}
 #hoja .empezar .f h2{flex:1}
+/* "Separa así tu plata" plegable */
+.plegable>summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px}
+.plegable>summary>.f{grid-column:1;grid-row:1;min-width:0}
+.plegable>summary>.f h2{margin:0}
+.plegable>summary>p{grid-column:1/-1;grid-row:2;margin:6px 0 0}
+.plegable>summary::after{grid-column:2;grid-row:1}
+.plegable[open]>summary{margin-bottom:6px}
+.consejos-btn{width:100%;text-align:left;padding:12px 14px;gap:12px}
+.consejos-btn .ico{font-size:26px}
+/* Consejo al abrir la app */
+.consejo-hoy .burbuja{background:var(--campo);border-radius:18px;padding:14px;margin:8px 0}
+.consejo-hoy .dato{font-size:14px;opacity:.85}
+/* Ajuste de emojis */
+.emo-elige{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.emo-elige button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px}
+.emo-elige .muestra{font-size:24px;letter-spacing:2px}
+.previa{background:var(--campo);border-radius:14px;padding:12px 14px;margin:4px 0;font-size:14.5px;line-height:1.45}

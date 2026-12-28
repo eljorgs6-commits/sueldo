@@ -5,6 +5,7 @@ let hoja = null, ED = null, busqueda = '';
 let R = { tipo: 'gasto', n: '', m: '', cat: null, fuente: 'f_otro', mp: undefined, tr: false, rep: false, fr: 'mes', dia: '' }, NC = null;
 
 const EMOJIS = [
+  [/soat|seguro/, '🛡️'], [/tecno|revision/, '🔧'], [/impuesto|predial|dian|renta/, '🧾'], [/matricula|semestre|pension/, '🎓'], [/administracion/, '🔑'],
   [/arriendo|alquiler/, '🏠'], [/servicio|\bluz\b/, '💡'], [/comida|mercado/, '🍽️'], [/pasaje/, '🚌'], [/gusto|ocio/, '🎉'],
   [/ropa/, '👕'], [/ahorro/, '🐷'], [/imprevisto/, '🚨'], [/telefono|celular|iphone/, '📱'], [/viaje|vacaciones/, '✈️'],
   [/\bmoto\b/, '🏍️'], [/carro/, '🚗'], [/casa|apartamento/, '🏡'], [/estudio|universidad/, '📚'], [/computador|\bpc\b/, '💻'],
@@ -106,6 +107,8 @@ function listaSeparar(x, k) {
   ].filter(f => Math.round(f[2]));
 }
 // Lo que ya marcaste queda guardado y bloqueado. Para desmarcarlo hay que tocar ✏️ y confirmar.
+let sepCerrado = false;
+document.addEventListener('toggle', e => { if (e.target.id === 'separar' && S.q[actual()]) sepCerrado = !e.target.open; }, true);
 function vSeparar() {
   const k = actual(), x = quincena(k), hay = !!S.q[k], l = listaSeparar(x, k), sep = separado(x);
   const falta = suma(l.filter(f => !sep[f[0]]), f => f[2]), listos = l.filter(f => sep[f[0]]).length;
@@ -115,8 +118,10 @@ function vSeparar() {
     : `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}">` : ico(e || emo(n))}
       <span style="flex:1"><b>${hay ? (e || emo(n)) + ' ' : ''}${html(n)}</b><br><span class="m">${html(nota)}</span></span><b class="monto">${pesos(m)}</b></label>`).join('');
   if (hay && !Math.round(falta)) return `<details class="k bien" id="separar"><summary><b>🎉 Ya separaste todo. ¡Bien hecho!</b></summary>${filas}</details>`;
-  return `<div class="k" id="separar"><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : ''}</div>
-    <p class="m">${hay ? `Marca cada una cuando la separes. Te falta separar <b>${pesos(falta)}</b>.` : `De ${pesos(S.mes / 2)} que te llegan en la quincena:`}</p>${filas}</div>`;
+  // Plegable: cerrado hasta que te paguen; abierto mientras falte separar (si lo cierras, se queda cerrado)
+  const abrir = hay && !sepCerrado;
+  return `<details class="k plegable" id="separar" ${abrir ? 'open' : ''}><summary><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : `<span class="pill">${l.length} partes</span>`}</div>
+    <p class="m">${hay ? `Te falta separar <b>${pesos(falta)}</b>. Marca cada parte cuando la separes.` : `Toca para ver cómo repartir ${pesos(S.mes / 2)}.`}</p></summary>${filas}</details>`;
 }
 const marcarSep = (id, v) => {
   const x = S.q[actual()]; if (!x) return;
@@ -290,7 +295,7 @@ function vHoy() {
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
-  ${c ? `<div class="k ${c[0]}" id="consejo"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
+  ${c && /mal|ojo/.test(c[0]) ? `<div class="k ${c[0]}" id="consejo"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
   ${hay ? vMover() : ''}
   <div class="k" id="viene"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
@@ -298,8 +303,27 @@ function vHoy() {
   ${hay ? sueldo : ''}`;
 }
 
-// ===== Metas de ahorro (cortas y largas) =====
-let abonando = null, metaEdit = null;
+// ===== Metas de ahorro (cortas y largas) y apartados para pagos (SOAT, impuestos...) =====
+let abonando = null, metaEdit = null, MT = { pago: false };
+// Vista previa mientras llenas: cuánto apartarías y cuántas veces
+function previaMeta(e) {
+  const v = id => $(id)?.value, total = num(v('mt_v') ?? String(e?.total || 0)), ya = num(v('mt_ya') ?? String(e?.ya || 0)), f = v('mt_f') ?? e?.f ?? '', ritmo = v('mt_ritmo') || e?.ritmo || 'q';
+  if (!total) return '💡 Escribe el valor y la fecha y te digo cuánto apartar.';
+  if (!f || f <= hoyF()) return '💡 Ponle una fecha y te digo cuánto apartar para llegar a tiempo.';
+  const m = { total, ya, ap: 0, f, ritmo, ini: actual() }, k = actual(), n = Math.max(1, turnosMeta(m, k)), falta = Math.max(0, total - ya - (e ? e.ap + sepMeta(e) : 0));
+  if (!falta) return '✅ Ya tienes todo lo que necesitas.';
+  const c = Math.ceil(falta / n), cuando = { q: 'cada quincena', m1: 'cada mes (1ra quincena)', m2: 'cada mes (2da quincena)', mm: 'cada dos meses' }[ritmo];
+  return `⚙️ Apartarías <b>${pesos(c)}</b> ${cuando}, <b>${n} ${n === 1 ? 'vez' : 'veces'}</b> hasta el ${fecha2(f)}. Se aparta solo en "Separa así tu plata".`;
+}
+document.addEventListener('input', e => { if (/^(mt_v|mt_ya|mt_f)$/.test(e.target.id) && $('mt_prev')) $('mt_prev').innerHTML = previaMeta(metaEdit ? S.metas.find(m => m.id === metaEdit) : null); });
+document.addEventListener('change', e => { if (/^(mt_ritmo|mt_f|mt_cada)$/.test(e.target.id) && $('mt_prev')) $('mt_prev').innerHTML = previaMeta(metaEdit ? S.metas.find(m => m.id === metaEdit) : null); });
+// Próximo apartado cuando en esta quincena no te toca
+function proximoApartado(m) {
+  if (!m.f) return null; let k = mover(actual(), 1);
+  for (let i = 0; i < 48 && k <= quin(m.f); i++, k = mover(k, 1)) if (tocaRitmo(m, k)) { const falta = m.total - tieneMeta(m); return falta > 0 ? [k, Math.ceil(falta / Math.max(1, turnosMeta(m, k)))] : null; }
+  return null;
+}
+const nombreQ = k => `la ${k.endsWith("1") ? "1ra" : "2da"} quincena de ${NOMBRE_MES[Number(k.slice(5, 7)) - 1].toLowerCase()}`;
 const PLAZOS = [[30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año'], [0, 'Sin fecha']];
 function filaMeta(m) {
   const tiene = tieneMeta(m), pct = Math.min(100, Math.floor(tiene / m.total * 100)), [pe, pt] = plazo(m), cuota = cuotaMeta(m), lista = tiene >= m.total;
@@ -307,8 +331,10 @@ function filaMeta(m) {
     <div class="f">${ico(m.e, lista ? 'ok' : '')}<span style="flex:1"><b>${html(m.n)}</b><br><span class="plazo ${pt === 'Corto plazo' ? 'corto' : pt === 'Ya pasó la fecha' ? 'tarde' : ''}">${pe} ${pt}</span>${m.f ? ` <span class="m">· ${fecha2(m.f)}</span>` : ''}</span><b class="monto">${pct}%</b></div>
     <div class="bar"><i style="width:${pct}%;background:#2F8F55"></i></div>
     <span class="m">${pesos(tiene)} de ${pesos(m.total)}${lista ? '' : ` · faltan ${pesos(m.total - tiene)}`}</span>
-    ${lista ? '' : cuota ? `<span class="auto">⚙️ Se aparta solo: <b>${pesos(cuota)}</b> esta quincena, en "Separa así tu plata"</span>` : !m.f ? '<span class="m">💡 Ponle fecha (✏️) y se aparta sola cada quincena.</span>' : ''}
-    ${lista ? `<div class="caja bien"><b>🎉 ¡Lo lograste!</b><span>Cuando la uses, márcala y la saco de tu ahorro.</span><button class="p" data-a="metaUsada" data-v="${html(m.id)}">✅ Ya la usé</button></div>`
+    ${lista ? '' : cuota ? `<span class="auto">⚙️ Se aparta solo: <b>${pesos(cuota)}</b> esta quincena, en "Separa así tu plata"</span>` : !m.f ? '<span class="m">💡 Ponle fecha (✏️) y se aparta sola cada quincena.</span>' : (p => p ? `<span class="auto">⚙️ Próximo apartado: <b>${pesos(p[1])}</b> en ${nombreQ(p[0])}</span>` : '')(proximoApartado(m))}
+    ${m.pago ? `<span class="m">${m.cada ? `🔁 Se repite cada ${m.cada === 12 ? 'año' : '6 meses'}` : 'Pago de una sola vez'} · ${RITMOS[m.ritmo || 'q'].toLowerCase()}</span>` : m.ritmo ? `<span class="m">${RITMOS[m.ritmo]}</span>` : ''}
+    ${m.pago && !lista ? `<button class="chico" data-a="metaPagada" data-v="${html(m.id)}">✅ Ya lo pagué</button>` : ''}
+    ${lista ? `<div class="caja bien"><b>🎉 ${m.pago ? '¡Ya tienes la plata completa!' : '¡Lo lograste!'}</b><span>${m.pago ? 'Cuando lo pagues, márcalo y lo registro.' : 'Cuando la uses, márcala y la saco de tu ahorro.'}</span><button class="p" data-a="${m.pago ? 'metaPagada' : 'metaUsada'}" data-v="${html(m.id)}">✅ ${m.pago ? 'Ya lo pagué' : 'Ya la usé'}</button></div>`
     : abonando === m.id ? `<div class="f">${dinero('abm', 0, String(miles(Math.min(libreMetas(), m.total - tiene) || 50000)))}<button class="p chico" data-a="abonar" data-v="${html(m.id)}">Abonar</button><button class="chico" data-a="abrirAbono" data-v="">✕</button></div>
       <span class="m">Tienes ${pesos(libreMetas())} de ahorro sin asignar.</span>`
     : `<div class="f" style="justify-content:flex-start"><button class="chico" data-a="abrirAbono" data-v="${html(m.id)}">➕ Abonar</button><button class="chico" data-a="editMeta" data-v="${html(m.id)}" aria-label="Editar">✏️</button><button class="chico" data-a="quitaMeta" data-v="${html(m.id)}" aria-label="Borrar">🗑️</button></div>`}
@@ -317,17 +343,22 @@ function filaMeta(m) {
 function vMetas() {
   const act = metasActivas().sort((a, b) => (a.f || '9') < (b.f || '9') ? -1 : 1), hechas = S.metas.filter(m => m.hecha), ah = Math.max(0, ahorrado()), libre = libreMetas();
   const e = metaEdit ? S.metas.find(m => m.id === metaEdit) : null, sobre = suma(act, m => m.ap) - ah;
-  return `<div class="k g" id="metas"><div class="f"><h2>🎯 Tus metas</h2><span class="pill">🐷 ${pesos(ah)} ahorrado</span></div>
+  return `<div class="k g" id="metas"><div class="f"><h2>🎯 Metas y apartados</h2><span class="pill">🐷 ${pesos(ah)} ahorrado</span></div>
     ${act.length && libre >= 1000 ? `<div class="caja"><span>Tienes <b>${pesos(libre)}</b> de ahorro sin asignar a ninguna meta.</span><button class="p" data-a="repartirMetas">⚡ Repartir entre mis metas</button></div>` : ''}
     ${sobre > 1000 ? `<p class="m">⚠️ Tus metas tienen ${pesos(sobre)} más de lo que hay en tu ahorro (sacaste plata del ahorro). Revisa los abonos.</p>` : ''}
-    ${act.map(filaMeta).join('') || '<p class="m">Ponte metas cortas (un celular, un regalo, el SOAT) y largas (un viaje, la cuota inicial). Te digo cuánto apartar cada quincena para llegar a tiempo.</p>'}
+    ${act.map(filaMeta).join('') || '<p class="m">Ponte metas (un celular, un viaje) o crea apartados para gastos que llegan en una fecha (SOAT, impuestos, matrícula, regalos de diciembre). Te digo cuánto apartar y se separa solo.</p>'}
     <details id="dMeta" ${e ? 'open' : ''}><summary><b>${e ? '✏️ Editar meta' : '＋ Nueva meta'}</b></summary><div class="g" style="margin-top:12px">
-      <label class="m">¿Para qué?<input id="mt_n" placeholder="Celular nuevo" maxlength="40" value="${html(e?.n || '')}"></label>
-      <label class="m">¿Cuánto cuesta?${dinero('mt_v', e?.total || 0, '1.200.000')}</label>
-      <span class="m">¿Para cuándo la quieres?</span><div class="chips">${PLAZOS.map(([d, t]) => `<button data-a="mplazo" data-v="${d}">${t}</button>`).join('')}</div>
-      <input type="date" id="mt_f" value="${e?.f || ''}" aria-label="Fecha de la meta">
+      <div class="seg"><button data-a="mtipo" data-v="meta" aria-pressed="${!(e ? e.pago : MT.pago)}">🎯 Meta de ahorro</button><button data-a="mtipo" data-v="pago" aria-pressed="${!!(e ? e.pago : MT.pago)}">📆 Apartado para un gasto</button></div>
+      <p class="m">${(e ? e.pago : MT.pago) ? 'Para cualquier gasto grande que llega en una fecha: SOAT, impuestos, matrícula, regalos de diciembre, vacaciones, la prima del seguro… Estimas el valor y la fecha, eliges cada cuánto apartar y Rinde lo separa solo.' : 'Algo que quieres comprar o lograr: un celular, un viaje, un regalo.'}</p>
+      <label class="m">${(e ? e.pago : MT.pago) ? '¿Para qué gasto es?' : '¿Para qué?'}<input id="mt_n" placeholder="${(e ? e.pago : MT.pago) ? 'SOAT de la moto' : 'Celular nuevo'}" maxlength="40" value="${html(e?.n || '')}"></label>
+      <label class="m">${(e ? e.pago : MT.pago) ? '¿Cuánto calculas que vale?' : '¿Cuánto cuesta?'}${dinero('mt_v', e?.total || 0, '1.200.000')}</label>
+      <span class="m">${(e ? e.pago : MT.pago) ? '¿Cuándo hay que pagarlo?' : '¿Para cuándo la quieres?'}</span><div class="chips">${PLAZOS.filter(p => !(e ? e.pago : MT.pago) || p[0]).map(([d, t]) => `<button data-a="mplazo" data-v="${d}">${t}</button>`).join('')}</div>
+      <input type="date" id="mt_f" value="${e?.f || ''}" aria-label="Fecha">
+      <label class="m">¿Cada cuánto quieres apartar?<select id="mt_ritmo" style="width:100%">${Object.entries(RITMOS).map(([k, t]) => `<option value="${k}" ${k === (e?.ritmo || 'q') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${(e ? e.pago : MT.pago) ? `<label class="m">¿Se repite?<select id="mt_cada" style="width:100%">${[[0, 'No, es una sola vez'], [12, 'Sí, cada año'], [6, 'Sí, cada 6 meses']].map(([k, t]) => `<option value="${k}" ${k === (e?.cada ?? 12) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
       <label class="m">¿Ya tienes algo guardado para esto por fuera? (opcional)${dinero('mt_ya', e?.ya || 0)}</label>
-      <button class="p" data-a="guardarMeta">${e ? '💾 Guardar cambios' : '🎯 Crear meta'}</button>${e ? '<button data-a="editMeta" data-v="">Cancelar</button>' : ''}
+      <p class="previa" id="mt_prev">${previaMeta(e)}</p>
+      <button class="p" data-a="guardarMeta">${e ? '💾 Guardar cambios' : (MT.pago ? '📆 Crear apartado' : '🎯 Crear meta')}</button>${e ? '<button data-a="editMeta" data-v="">Cancelar</button>' : ''}
     </div></details>
     ${hechas.length ? `<details id="dHechas"><summary><b>🏆 Metas cumplidas (${hechas.length})</b></summary>${hechas.map(m => `<div class="f it">${ico(m.e, 'ok')}<span style="flex:1"><b>${html(m.n)}</b><br><span class="m">${pesos(m.total)} · ${fecha2(m.hecha)}</span></span><button class="chico" data-a="quitaMeta" data-v="${html(m.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}</details>` : ''}
   </div>`;
@@ -398,6 +429,28 @@ function pasosSiri(nombre, pedir, enlace) {
     `Toca <b>OK</b> (o la ✕) arriba para guardar. Listo.`
   ];
 }
+// "Oye Siri, pago" con el buzón: registra sin abrir Rinde
+function tarjetaBuzon() {
+  const b = buzon(), ok = b?.repo && b?.token;
+  const clave = ok ? `<span class="copia"><button class="chico p" data-a="copiarTxt" data-v="${html('Bearer ' + b.token)}">📋 Copiar clave</button><code>Bearer ${html(b.token.slice(0, 14))}…</code></span>` : '';
+  return tarjetaAuto({ e: '📥', t: 'Oye Siri, pago (sin abrir Rinde)', clave: 'auto-buzon',
+    hace: 'Dices <b>"Oye Siri, pago"</b> y luego <b>"almuerzo quince mil"</b>. Siri te responde "Anotado" y <b>no se abre nada</b>. Cuando abras Rinde, el gasto ya aparece registrado. Es la forma recomendada.',
+    antes: ok ? '' : '<p class="m">⚠️ Primero conecta tu buzón: <button class="chico" data-a="irAjuste" data-v="buzon">Ir a Ajustes → Buzón de Siri</button></p>',
+    pasos: ok ? [
+      `Toca este botón: ${copiarEnlace(buzonURL(b), 'Copiar dirección del buzón')}`,
+      'Abre <b>Atajos</b> → <b>＋</b>. Arriba toca el nombre → <b>Renombrar</b> → <b>Pago</b>. (Si ya tenías un atajo llamado Pago, bórralo primero.)',
+      'Busca <b>dictar</b> → <b>Dictar texto</b>. En la flechita <b>›</b> pon <b>Idioma: Español</b> y <b>Dejar de escuchar: Tras una pausa</b>.',
+      'Busca <b>obtener contenido</b> → <b>Obtener contenido de URL</b>. Toca el campo azul <b>URL</b> y <b>pega</b> la dirección del buzón.',
+      `Toca la flechita <b>›</b> de ese bloque. En <b>Método</b> elige <b>POST</b>.`,
+      `En <b>Encabezados</b> toca <b>Agregar nuevo encabezado</b>. En Clave escribe <b>Authorization</b> y en Texto pega la clave: ${clave}`,
+      'Agrega otro encabezado: Clave <b>Accept</b>, Texto <b>application/vnd.github+json</b>.',
+      'En <b>Cuerpo de la solicitud</b> elige <b>JSON</b> → <b>Agregar nuevo campo</b> → <b>Texto</b>. Clave: <b>body</b>. En el valor escribe <b>pago: </b> (con el espacio) y después toca la variable <b>Texto dictado</b>.',
+      'Busca <b>mostrar resultado</b> → <b>Mostrar resultado</b>. Escribe <b>✅ Anotado: </b> y toca la variable <b>Texto dictado</b>. Siri te lo dirá en voz.',
+      'Toca <b>OK</b> para guardar.'] : ['Conecta tu buzón en Ajustes y vuelve aquí: te salen los pasos con tus datos listos para copiar.'],
+    queda: ok ? asiQueda('Así debe quedar tu atajo "Pago":', [['🎤', 'Dictar texto', 'Español · tras una pausa'], ['🌐', 'Obtener contenido de URL', 'POST · Authorization y Accept · JSON body: "pago: " + Texto dictado'], ['💬', 'Mostrar resultado', '✅ Anotado: Texto dictado']]) : '',
+    prueba: ok ? 'di "Oye Siri, pago" y luego "taxi doce mil". Siri dice "Anotado". Abre Rinde: sale "📥 Siri: anoté 1 movimiento".' : '',
+    falla: ok ? ['Si Siri dice un error 401: la clave se venció o está mal copiada. Crea una nueva en GitHub y pégala en Ajustes → Buzón.', 'Si dice 404: revisa la dirección del buzón (vuelve a copiarla con el botón) y que exista el issue #1.', 'Revisa que en el cuerpo la clave sea <b>body</b> en minúscula.', 'Para <b>ingresos</b> haz otro atajo igual llamado <b>Ingreso</b> y en el cuerpo pon <b>ingreso: </b> + Texto dictado.', 'Para los avisos del banco: en la automatización de Notificación usa este mismo bloque, con <b>tarjeta: </b> o <b>sueldo: </b> + el texto de la notificación. Así tampoco se abre Rinde.'] : null });
+}
 function vAuto() {
   if (ANDROID) return vAutoAndroid();
   const url = RINDE_URL();
@@ -415,9 +468,10 @@ function vAuto() {
   const bloquesNotif = (h, palabra) => [['🔔', 'Al recibir notificación', `De tu banco · contiene "${palabra}"`], ['🔗', 'Codificar URL', 'Cuerpo de la notificación'], ['🧭', 'Abrir URL', `${url.replace(/^https?:\/\//, '')}#${h}= + URL codificada`]];
   const fallaNotif = ['Mira un aviso real de tu banco y usa una palabra que siempre traiga (por ejemplo <b>compra</b>, <b>pago</b> o <b>nómina</b>).', 'Revisa que las notificaciones del banco estén activadas en Ajustes del iPhone.', 'El iPhone a veces se salta algún aviso. Si una compra no quedó, anótala a mano con ＋.', '¿Tu banco manda <b>SMS</b>? Elige <b>Mensaje</b> en vez de Notificación, pon que contenga la palabra, y en Codificar URL elige el <b>Mensaje</b> → <b>Contenido</b>.', 'Necesitas iOS 27 o más nuevo (Ajustes → General → Información).'];
   return `<div class="h"><div class="f"><button class="redondo" data-a="ver" data-v="ajustes" aria-label="Volver">‹</button><b style="font-size:22px;flex:1">⚡ Automatizaciones</b></div><p class="m" style="margin-top:8px">Se arman <b>una sola vez</b> en la app <b>Atajos</b> del iPhone. Abre una, sigue los pasos en orden y al final pruébala.</p></div>
+  ${tarjetaBuzon()}
   <div class="k g info"><b>💡 Antes de empezar</b><span class="m">Ten Rinde y Atajos a la mano: cada tarjeta tiene un botón <b>📋 Copiar enlace</b>. Lo copias aquí, vas a Atajos y lo pegas donde dicen los pasos.</span></div>
-  ${tarjetaAuto({ e: '🗣️', t: 'Oye Siri, pago', clave: 'auto-pago',
-    hace: 'Dices <b>"Oye Siri, pago"</b> y luego, por ejemplo, <b>"almuerzo quince mil"</b> o <b>"arriendo un millón doscientos mil"</b>. Rinde entiende el valor, lo pone en su categoría y lo descuenta. Si es un pago fijo o un crédito, lo marca como pagado.',
+  ${tarjetaAuto({ e: '🗣️', t: 'Oye Siri, pago (abriendo Rinde)', clave: 'auto-pago',
+    hace: 'La forma sin buzón: dices <b>"Oye Siri, pago"</b> y luego <b>"almuerzo quince mil"</b>, y se abre Rinde y lo anota. Ojo: en iPhone los atajos abren <b>Safari</b>, que guarda datos aparte de la app de tu pantalla de inicio. Si usas Rinde desde el ícono, usa mejor la del buzón.',
     pasos: pasosSiri('Pago', 'dictar', url + '#pago='), queda: asiQueda('Así debe quedar tu atajo "Pago":', bloquesSiri(true, 'pago')),
     prueba: 'di "Oye Siri, pago", espera a que te escuche y di "taxi doce mil". Rinde debe abrir mostrando "Anotado".', falla: fallaSiri })}
   ${tarjetaAuto({ e: '🤔', t: 'Oye Siri, ¿puedo?', clave: 'auto-puedo',
@@ -454,7 +508,7 @@ function vAuto() {
 function vConsejos() {
   const n = control(actual()), v = n ?? 0;
   const msj = n === null ? '👋 Registra tu sueldo y empiezo a medir tu control.' : n >= 90 ? '🏆 Excelente. Tú mandas sobre tu plata.' : n >= 70 ? '💪 Vas bien. Con un ajuste pequeño quedas arriba.' : n >= 50 ? '👀 Ojo: todavía estás a tiempo de corregir.' : '🛑 Momento de frenar. Empieza por el primer consejo.';
-  return `<div class="h" style="text-align:center"><div class="aro" style="background:conic-gradient(#F7A03C ${v}%,#65459F 0)"><div class="carita"><span>${carita(n)}</span><small>${n === null ? '–' : n + '%'}</small></div></div><p style="margin-top:14px;font-size:18px"><b>${msj}</b></p><span class="m">Mira tu ritmo de gasto, tu ahorro y tus créditos</span></div>
+  return `<div class="h" style="text-align:center"><div class="f" style="text-align:left"><button class="redondo" data-a="ver" data-v="todo" aria-label="Volver">‹</button><b style="font-size:20px;flex:1">💡 Consejos</b></div><div class="aro" style="background:conic-gradient(#F7A03C ${v}%,#65459F 0)"><div class="carita"><span>${carita(n)}</span><small>${n === null ? '–' : n + '%'}</small></div></div><p style="margin-top:14px;font-size:18px"><b>${msj}</b></p><span class="m">Mira tu ritmo de gasto, tu ahorro y tus créditos</span></div>
   ${consejos().map(c => `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>`).join('')}
   <div class="k"><h2>🧠 El dato de hoy</h2>${DATOS[enFechaV(hoyF()).getDate() % DATOS.length]}</div>
   <p class="k m">Son guías generales calculadas con lo que registras, no asesoría financiera profesional.</p>`;

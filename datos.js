@@ -65,7 +65,10 @@ function limpiar(d) {
   if (Object.hasOwn(MODOS, d.modo)) r.modo = d.modo;
   // Metas de ahorro: ya = lo que tenías por fuera de la app, ap = lo que le has abonado de tu ahorro
   r.metas = Array.isArray(d.metas) ? d.metas.filter(m => m && N(m.total)).map(m => ({ id: T(m.id), n: T(m.n).slice(0, 40) || 'Mi meta', e: T(m.e).slice(0, 12) || '🎯', total: N(m.total),
-    f: DIAF.test(m.f) ? m.f : '', ya: N(m.ya), ap: N(m.ap), ...(m.hecha ? { hecha: T(m.hecha) } : {}), ...(m.mig ? { mig: true } : {}) }))
+    f: DIAF.test(m.f) ? m.f : '', ya: N(m.ya), ap: N(m.ap),
+    // Apartado para un pago (SOAT, impuesto, matrícula): cada cuánto se repite y cada cuánto apartas
+    ...(m.pago ? { pago: true } : {}), ...([6, 12].includes(m.cada) ? { cada: m.cada } : {}), ...(['m1', 'm2', 'mm'].includes(m.ritmo) ? { ritmo: m.ritmo } : {}),
+    ...(/^\d{4}-\d{2}-[12]$/.test(m.desde) ? { desde: m.desde } : {}), ...(/^\d{4}-\d{2}-[12]$/.test(m.ini) ? { ini: m.ini } : {}), ...(m.hecha ? { hecha: T(m.hecha) } : {}), ...(m.mig ? { mig: true } : {}) }))
     : d.meta?.total ? [{ id: 'm1', n: T(d.meta.n).slice(0, 40) || 'Mi meta', e: '', total: N(d.meta.total), f: '', ya: 0, ap: 0, mig: true }] : [];
   // q: 0 = mitad en cada quincena, 1 = todo en la 1ra, 2 = todo en la 2da
   r.cuentas = d.cuentas.map(c => ({ id: T(c.id), t: c.t === 'c' ? 'c' : 'r', n: T(c.n), m: N(c.m),
@@ -201,9 +204,18 @@ function simular(c, extra) {
 // ===== Metas =====
 const metasActivas = () => S.metas.filter(m => !m.hecha);
 // Lo separado automáticamente para una meta en las quincenas (solo cuenta lo que marcaste como separado)
-const sepMeta = (m, antesDe) => suma(Object.entries(S.q).filter(([k, x]) => (!antesDe || k < antesDe) && x.plan.metas?.[m.id] && separado(x)['meta_' + m.id]), ([, x]) => x.plan.metas[m.id]);
+const sepMeta = (m, antesDe) => suma(Object.entries(S.q).filter(([k, x]) => (!antesDe || k < antesDe) && (!m.desde || k >= m.desde) && x.plan.metas?.[m.id] && separado(x)['meta_' + m.id]), ([, x]) => x.plan.metas[m.id]);
 // Lo que llevas: lo que tenías por fuera + lo abonado de tu ahorro + lo separado cada quincena
 const tieneMeta = m => m.ya + m.ap + sepMeta(m);
+// Cada cuánto apartas: q = cada quincena, m1 = 1ra quincena del mes, m2 = 2da, mm = mes de por medio (1ra quincena)
+const RITMOS = { q: 'Cada quincena', m1: 'Una vez al mes (1ra quincena)', m2: 'Una vez al mes (2da quincena)', mm: 'Mes de por medio' };
+const mesesEntre = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+function tocaRitmo(m, k) {
+  const r = m.ritmo || 'q', q = k.slice(-1);
+  return r === 'q' || (r === 'm1' && q === '1') || (r === 'm2' && q === '2') || (r === 'mm' && q === '1' && mesesEntre(m.ini || k, k) % 2 === 0);
+}
+// Cuántas veces te toca apartar desde la quincena k hasta la fecha del pago
+function turnosMeta(m, k) { const fin = quin(m.f); let n = 0; for (let i = 0; k <= fin && i < 300; i++, k = mover(k, 1)) if (tocaRitmo(m, k)) n++; return n; }
 // Cuánto le toca a cada meta con fecha en la quincena k, para llegar a tiempo
 function metasDe(k) {
   const r = {}, x = S.q[k];
@@ -212,7 +224,10 @@ function metasDe(k) {
     if (x?.plan?.metas?.[m.id] && separado(x)['meta_' + m.id]) { r[m.id] = x.plan.metas[m.id]; return; }
     if (m.hecha || !m.f || quin(m.f) < k) return;
     const falta = m.total - m.ya - m.ap - sepMeta(m, k);
-    if (falta > 0) r[m.id] = Math.ceil(falta / quincenasEntre(k, m.f));
+    if (falta <= 0) return;
+    // Si no te toca apartar en esta quincena, espera a la siguiente que sí (en la última antes de la fecha aparta lo que falte)
+    if (!tocaRitmo(m, k) && k !== quin(m.f)) return;
+    r[m.id] = Math.ceil(falta / Math.max(1, turnosMeta(m, k)));
   });
   return r;
 }

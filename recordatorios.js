@@ -57,7 +57,7 @@ function vAvisoRespaldo() {
 // ---------- 🔔 Recordatorios en el calendario (archivo .ics) ----------
 // Se agregan al calendario del celular y suenan aunque no abras Rinde.
 const CAL_OPC = [['pago', '💵', 'Días de pago', 'Registrar el sueldo y separar', true], ['fijos', '🧾', 'Pagos fijos', 'Te avisa 2 días antes y el mismo día', true],
-  ['cred', '💳', 'Cuotas de créditos', 'Solo las que te faltan', true], ['metas', '🎯', 'Metas con fecha', 'Una semana antes de la fecha', true],
+  ['cred', '💳', 'Cuotas de créditos', 'Solo las que te faltan', true], ['metas', '🎯', 'Metas y apartados', 'Una semana antes de la fecha (SOAT, impuestos...)', true],
   ['resp', '💾', 'Respaldo', 'Un domingo sí y otro no, 7 p.m.', true], ['noche', '📝', 'Anotar gastos', 'Todas las noches a las 9 p.m.', false]];
 const calOn = k => { const v = leerPref('cal-' + k, ''); return v ? v === 'si' : CAL_OPC.find(o => o[0] === k)[4]; };
 const icsTxt = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/[\r\n]+/g, '\\n');
@@ -92,7 +92,8 @@ function textoCalendario() {
       `Cuando lo pagues, márcalo en Rinde con "Ya pagué".\n${app}`, `FREQ=MONTHLY;BYMONTHDAY=${r}${cred ? `;COUNT=${Math.max(1, c.faltan)}` : ''}`, ['-P2D', 'PT0M']));
   });
   if (calOn('metas')) S.metas.filter(m => m.f && !m.hecha && m.f >= hoyF()).forEach(m =>
-    ev.push(...evento(`meta-${m.id}`, m.f, '09:00', `${m.e || '🎯'} Meta ${m.n}: hoy es la fecha`, `Revisa en Rinde cuánto llevas de tu meta.\n${app}`, null, ['-P7D', 'PT0M'])));
+    ev.push(...evento(`meta-${m.id}`, m.f, '09:00', m.pago ? `${m.e || '🛡️'} Pagar ${m.n}` : `${m.e || '🎯'} Meta ${m.n}: hoy es la fecha`,
+      m.pago ? `Ya lo tienes apartado en Rinde. Cuando lo pagues, toca "Ya lo pagué".\n${app}` : `Revisa en Rinde cuánto llevas de tu meta.\n${app}`, m.cada ? `FREQ=MONTHLY;INTERVAL=${m.cada}` : null, ['-P7D', 'PT0M'])));
   if (calOn('resp')) { const d = new Date(hoyF() + 'T12:00'); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
     ev.push(...evento('respaldo', fecha(d), '19:00', '💾 Haz tu respaldo de Rinde', `En Rinde: Ajustes → Respaldo → Guardar respaldo.\n${app}`, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU', ['PT0M'])); }
   if (calOn('noche')) ev.push(...evento('noche', hoyF(), '21:00', '📝 ¿Qué gastaste hoy? Anótalo en Rinde', app, 'FREQ=DAILY', ['PT0M']));
@@ -180,15 +181,16 @@ const marcarEmpezar = () => { if (S.mes && !PRUEBA && !leerPref('empezar', '')) 
 // Si hay una hoja abierta la cierra; si estás en otra pestaña vuelve a Hoy (o a Ajustes desde Automatizaciones).
 let ignorarAtras = false;
 function sincronizarAtras() {
+  if (ignorarAtras) return;   // ya hay un "atrás" en camino: no se pide otro (se saldría de la app)
   const fuera = !W && (!!hoja || vista !== 'hoy');
   const marcado = history.state?.rinde;
   if (fuera && !marcado) history.pushState({ rinde: 1 }, '');
   else if (!fuera && marcado) { ignorarAtras = true; history.back(); }
 }
 addEventListener('popstate', () => {
-  if (ignorarAtras) { ignorarAtras = false; return; }
+  if (ignorarAtras) { ignorarAtras = false; sincronizarAtras(); return; }
   if (hoja) return ACC.cerrarHoja();
-  if (!W && vista !== 'hoy') { vista = vista === 'auto' ? 'ajustes' : 'hoy'; pintar(); scrollTo(0, 0); }
+  if (!W && vista !== 'hoy') { vista = vista === 'auto' ? 'ajustes' : vista === 'consejos' ? 'todo' : 'hoy'; pintar(); scrollTo(0, 0); }
 });
 
 // ---------- Accesos rápidos del ícono (Android: dejar presionado el ícono) ----------
@@ -219,6 +221,14 @@ function vAutoAndroid() {
   ${tarjetaAuto({ e: '🎤', t: 'Anotar con la voz', clave: null,
     hace: 'Abre Rinde, toca <b>＋</b> y luego <b>🎤</b>. Di "almuerzo quince mil" o "arriendo un millón doscientos mil": Rinde entiende el valor y lo pone en su categoría.',
     pasos: ['Deja presionado el ícono de Rinde en tu pantalla: salen <b>Anotar gasto</b>, <b>¿Puedo?</b>, <b>Anotar ingreso</b> y <b>Calendario</b>.', 'Arrastra el que más uses a tu pantalla: queda como un botón directo.', 'También puedes decir <b>"Ok Google, abre Rinde"</b> y tocar ＋.'] })}
+  ${(() => { const b = buzon(); return tarjetaAuto({ e: '📥', t: 'Avisos del banco sin abrir Rinde (buzón)', clave: 'auto-buzon',
+    hace: 'Con el buzón, MacroDroid deja la compra o el sueldo en tu buzón y Rinde lo registra la próxima vez que lo abras. No se abre nada al llegar el aviso.',
+    antes: b?.token ? '' : '<p class="m">⚠️ Primero conecta tu buzón: <button class="chico" data-a="irAjuste" data-v="buzon">Ir a Ajustes → Buzón de Siri</button></p>',
+    pasos: b?.token ? [`Copia la dirección: ${copiarEnlace(buzonURL(b), 'Copiar dirección del buzón')}`,
+      'Arma la macro como en "Compras con tarjeta" (disparador <b>Notificación recibida</b>), pero en <b>Acciones</b> busca con la lupa <b>HTTP</b> → <b>Solicitud HTTP</b>.',
+      'Método <b>POST</b>. URL: pega la dirección del buzón.',
+      `Encabezados: <b>Authorization</b> = ${copiarEnlace('Bearer ' + b.token, 'Copiar clave')} y <b>Accept</b> = <b>application/vnd.github+json</b>.`,
+      'Cuerpo (tipo <b>application/json</b>): <b>{"body":"tarjeta: </b> + texto mágico <b>texto de la notificación</b> + <b>"}</b>. Para el sueldo usa <b>sueldo:</b> en vez de tarjeta:.', 'Guarda con el ✓.'] : ['Conecta tu buzón en Ajustes y vuelve aquí.'] }); })()}
   ${tarjetaAuto({ e: '💳', t: 'Compras con tarjeta (automático)', clave: 'auto-pago', hace: 'Cuando tu banco te avisa una compra, Rinde se abre y la anota sola.',
     pasos: macro('compra', 'Compraste $25.000 en Éxito', url + '#pago='), queda: queda('pago', 'compra'), prueba: 'haz una compra pequeña con la tarjeta y mira si Rinde la anotó.', falla })}
   ${tarjetaAuto({ e: '💵', t: 'Sueldo automático', clave: 'auto-sueldo', hace: 'Cuando tu banco te avisa que llegó la nómina, Rinde registra el sueldo solo.',
@@ -231,3 +241,20 @@ function vAutoAndroid() {
   <div class="k g"><div class="f">${ico('💾', leerPref('respaldo', '') ? 'ok' : '')}<span style="flex:1"><b>Respaldo de un toque</b><br><span class="m">Guarda un archivo con tus datos en Drive o en tu correo.</span></span></div><button data-a="respaldoArchivo">💾 Guardar respaldo ahora</button></div>
   ${INSTALADA() ? '' : `<div class="k g">${ico('📲')}<b>Instala Rinde en tu pantalla</b><p class="m">En Chrome toca el menú <b>⋮</b> → <b>Instalar app</b>. Se abre como una app, funciona sin internet y usa los mismos datos de Chrome.</p>${pedirInstalar ? '<button class="p" data-a="instalarApp">📲 Instalar ahora</button>' : ''}</div>`}`;
 }
+
+// ---------- 💡 Consejo al abrir la app (una vez al día) ----------
+// Reemplaza la pestaña Consejos del menú: al abrir Rinde por primera vez en el día sale tu consejo y el dato de hoy.
+function vConsejoHoy() {
+  const c = consejos()[0], dato = DATOS[enFecha(hoyF()).getDate() % DATOS.length];
+  return `<div class="g consejo-hoy"><div class="f"><h2>💡 Tu consejo de hoy</h2><button class="redondo gris" data-a="cerrarHoja" aria-label="Cerrar">✕</button></div>
+    ${c ? `<div class="burbuja"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
+    <div class="burbuja dato"><b>🧠 Dato de hoy</b><br>${dato}</div>
+    <div class="d"><button class="p" data-a="cerrarHoja">Entendido</button><button data-a="verConsejos">Ver todos</button></div></div>`;
+}
+function consejoInicial() {
+  if (!S.mes || W || PRUEBA || hoja || leerPref('consejo-dia', '') === hoyF()) return;
+  if (pinModo) return setTimeout(consejoInicial, 1500);   // espera a que escribas el PIN
+  guardarPref('consejo-dia', hoyF());
+  hoja = { tipo: 'consejo', anim: true }; pintar();
+}
+ACC.verConsejos = () => { hoja = null; vista = 'consejos'; pintar(); scrollTo(0, 0); };
