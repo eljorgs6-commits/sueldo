@@ -50,8 +50,8 @@ function vAjustes() {
   ${grupo('La app', [
     fila('tema', '#3fa7c4', '🌗', 'Apariencia', { auto: 'Automática', claro: 'Clara', oscuro: 'Oscura' }[tema], `<div class="tema">${[['auto', '🌗 Automático'], ['claro', '☀️ Claro'], ['oscuro', '🌙 Oscuro']].map(([k, t]) => `<button data-aj="tema" data-v="${k}" aria-pressed="${k === tema}">${t}</button>`).join('')}</div>`),
     `<div class="fila"><span class="ico ios" style="background:#8a6a2f">🙈</span><span class="t"><b>Ocultar montos</b><span class="m">Tapa los valores en pantalla</span></span><label class="switch"><input type="checkbox" data-aj-sw="ocultar" ${oculto() ? 'checked' : ''} aria-label="Ocultar montos"></label></div>`,
-    fila('pin', '#c73e3a', '🔒', 'Bloqueo con PIN', pin ? 'Activado' : 'Desactivado', `<p class="m">Pide un PIN de 4 números al abrir Rinde o al volver después de un minuto. Es para que nadie vea tus montos si toma tu celular.</p>
-      ${pin ? '<div class="d"><button data-a="pinCambiar">Cambiar PIN</button><button class="mal" data-a="pinQuitar">Quitar PIN</button></div>' : '<button class="p" data-a="pinCrear">🔒 Activar PIN</button>'}`),
+    `<div class="fila"><span class="ico ios" style="background:#c73e3a">🔒</span><span class="t"><b>Bloqueo con PIN</b><span class="m">${pin ? 'Activado: lo pide al abrir Rinde' : 'Desactivado'}</span></span><label class="switch"><input type="checkbox" data-aj-sw="pin" ${pin ? 'checked' : ''} aria-label="Bloqueo con PIN"></label></div>`,
+    ...(pin ? [`<button class="fila enlace" data-a="pinCambiar"><span class="ico ios" style="background:#8a6a2f">🔢</span><span class="t"><b>Cambiar PIN</b><span class="m">Escribe el actual y luego el nuevo</span></span><span class="flecha">›</span></button>`] : []),
     enlace('auto', '#f7a03c', '⚡', 'Automatizaciones', 'Atajos, Siri, recordatorio y respaldo')
   ])}
   ${grupo('Tus datos', [
@@ -61,7 +61,7 @@ function vAjustes() {
       ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
     fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
   ])}
-  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 9.0 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 9.1 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {
@@ -102,7 +102,12 @@ function vPrueba() {
     <div class="botones3"><button data-aj="pdia">+1 día</button><button data-aj="pquin">⏭️ Otra quincena</button><input type="date" data-aj-fecha value="${hoyF()}" aria-label="Elegir fecha"></div></div>`;
 }
 document.addEventListener('change', e => { if (e.target.matches('[data-aj-fecha]')) irA(e.target.value); });
-document.addEventListener('change', e => { if (e.target.dataset.ajSw === 'ocultar') { guardarPref('ocultar', e.target.checked ? 'si' : 'no'); pintar(); } });
+document.addEventListener('change', e => {
+  const sw = e.target.dataset.ajSw;
+  if (sw === 'ocultar') { guardarPref('ocultar', e.target.checked ? 'si' : 'no'); pintar(); }
+  // Activar pide crear el PIN; desactivar pide el PIN actual
+  if (sw === 'pin') e.target.checked ? ACC.pinCrear() : ACC.pinQuitar();
+});
 
 document.addEventListener('click', e => {
   if (e.target.closest('[data-a="copiar"]') && !PRUEBA) guardarPref('respaldo', hoyF());

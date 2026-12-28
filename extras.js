@@ -264,7 +264,7 @@ function pintarCandado(error = '') {
 async function teclaPin(k) {
   if (k === 'borra') { pinTxt = pinTxt.slice(0, -1); return pintarCandado(); }
   if (k === 'olvide') {
-    if (pinModo !== 'abrir') { pinModo = null; pinTxt = ''; return pintarCandado(); }
+    if (pinModo !== 'abrir') { pinModo = null; pinTxt = ''; pintarCandado(); return pintar(); }
     if (confirm('🔒 Sin el PIN no se pueden ver tus datos.\n\nPara quitarlo tengo que BORRAR todos los datos de este celular. Después puedes pegar tu último respaldo.\n\n¿Borrar todo y quitar el PIN?')) {
       try { localStorage.removeItem(CLAVE); localStorage.removeItem('rinde-pin'); } catch {}
       location.reload();
@@ -343,7 +343,7 @@ pintar = () => {
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
   // Botón ＋
-  $('fab').hidden = !!W || !!hoja || ['nueva', 'auto'].includes(vista) || !S.mes;
+  $('fab').hidden = !!W || !!hoja || ['nueva', 'auto', 'ajustes'].includes(vista) || !S.mes;
   // Título que aparece arriba al bajar
   $('tit').textContent = W ? '' : NOMBRE_VISTA[vista] || '';
   celebrar();
