@@ -12,7 +12,7 @@ function dibujarTexto(n) {
   t.replace(DIBUJO_RE, (m, pos) => {
     if (pos > i) fr.append(t.slice(i, pos));
     const im = document.createElement('img');
-    im.className = 'emoji-r'; im.alt = m; im.draggable = false; im.decoding = 'async';
+    im.className = 'emoji-r'; im.alt = m; im.draggable = false; im.decoding = 'sync';
     im.src = 'emoji/' + DIBUJOS[m] + '.svg';
     im.onerror = () => im.replaceWith(m);
     fr.append(im); i = pos + m.length;
@@ -23,7 +23,7 @@ function dibujarTexto(n) {
 function dibujarEmojis(raiz) {
   if (!DIBUJO_RE || !raiz) return;
   if (raiz.nodeType === 3) return dibujarTexto(raiz);
-  if (raiz.nodeType !== 1 || raiz.closest?.(NO_DIBUJAR)) return;
+  if ((raiz.nodeType !== 1 && raiz.nodeType !== 11) || raiz.closest?.(NO_DIBUJAR)) return;
   const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), lista = [];
   while (w.nextNode()) lista.push(w.currentNode);
   lista.forEach(dibujarTexto);

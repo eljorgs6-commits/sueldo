@@ -50,7 +50,7 @@ function vAvisoRespaldo() {
   if (luego !== null && luego < 3) return '';
   const tieneDatos = S.pagos.length >= 3 || Object.keys(S.q).length > 0;
   if (hace === null ? !tieneDatos || !leerPref('empezar', '') : hace < 15) return '';
-  return `<div class="k g aviso-resp"><div class="f">${ico('💾')}<span style="flex:1"><b>${hace === null ? 'Aún no tienes respaldo' : `Hace ${hace} días no haces respaldo`}</b><br><span class="m">Si pierdes o cambias el celular, con el respaldo recuperas todo.</span></span></div>
+  return `<div class="k g aviso-resp" id="aviso-resp"><div class="f">${ico('💾')}<span style="flex:1"><b>${hace === null ? 'Aún no tienes respaldo' : `Hace ${hace} días no haces respaldo`}</b><br><span class="m">Si pierdes o cambias el celular, con el respaldo recuperas todo.</span></span></div>
     <div class="d"><button class="p" data-a="respaldoArchivo">💾 Hacerlo ahora</button><button data-a="respaldoLuego">Más tarde</button></div></div>`;
 }
 
@@ -139,15 +139,23 @@ function pasosEmpezar() {
     ['resp', '💾', 'Haz tu primer respaldo', !!leerPref('respaldo', ''), 'Un archivo con tus datos, por si cambias de celular.', `<button class="chico" data-a="respaldoArchivo">Hacer</button>`]
   ];
 }
-function vEmpezar() {
+// En Hoy solo sale un aviso corto con el siguiente paso; la lista completa se abre al tocarlo
+function vAvisoEmpezar() {
   if (W || !S.mes || PRUEBA || leerPref('empezar', '') === 'listo') return '';
+  const p = pasosEmpezar(), n = p.filter(x => x[3]).length, sig = p.find(x => !x[3]);
+  if (!sig) return `<div class="k aviso-emp" id="aviso-emp"><span class="ae-t">🎉 <b>¡Rinde quedó armado!</b></span><button class="chico" data-a="empezarListo">Listo</button></div>`;
+  return `<div class="k aviso-emp" id="aviso-emp"><button class="ae-abrir" data-a="abrirHoja" data-v="empezar"><span class="ae-t">🚀 <b>Deja Rinde listo</b> <span class="m">· ${n} de ${p.length}</span><br><span class="m">Sigue: ${sig[2]}</span></span><span class="flecha">›</span></button>
+    <button class="ae-x" data-a="empezarListo" aria-label="Ocultar">✕</button></div>`;
+}
+function vEmpezar() {
+  if (W || !S.mes || PRUEBA) return '';
   const p = pasosEmpezar(), n = p.filter(x => x[3]).length;
   if (n === p.length) return `<div class="k g bien"><b>🎉 ¡Rinde quedó armado!</b><span class="m">Hiciste todos los pasos. Ahora solo anota y separa cada quincena.</span><button class="p" data-a="empezarListo">Quitar esta lista</button></div>`;
-  return `<div class="k empezar" id="empezar"><div class="f"><h2>🚀 Para empezar bien</h2><span class="pill">${n} de ${p.length}</span></div>
+  return `<div class="g empezar" id="empezar"><div class="f"><h2>🚀 Para empezar bien</h2><span class="pill">${n} de ${p.length}</span><button class="redondo gris" data-a="cerrarHoja" aria-label="Cerrar">✕</button></div>
     <div class="barra-emp"><i style="width:${Math.round(n / p.length * 100)}%"></i></div>
     ${p.filter(x => !x[3]).map(([k, e, t, ok, nota, btn], i) => `<div class="f it paso ${i ? '' : 'sigue'}">${ico(e)}<span style="flex:1"><b>${t}</b>${i ? '' : `<br><span class="m">${nota}</span>`}</span><span class="acc">${btn}</span></div>`).join('')}
     ${n ? `<p class="m hechos">✅ Ya hiciste: ${p.filter(x => x[3]).map(x => x[2].replace(/ \(opcional\)/, '')).join(' · ')}</p>` : ''}
-    <button class="enlace-h" data-a="empezarListo">Ocultar esta lista</button></div>`;
+    <button class="enlace-h" data-a="empezarListo">No mostrar más el aviso</button></div>`;
 }
 
 Object.assign(ACC, {
@@ -156,14 +164,14 @@ Object.assign(ACC, {
   respaldoLuego() { guardarPref('resp-luego', hoyF()); pintar(); },
   calendarioRec(v) { bajarCalendario(v === 'compartir'); },
   empMarcar(v) { guardarPref('emp-' + v, hoyF()); pintar(); },
-  empezarListo() { guardarPref('empezar', 'listo'); pintar(); },
+  empezarListo() { guardarPref('empezar', 'listo'); if (hoja?.tipo === 'empezar') hoja = null; pintar(); },
   instalarApp() { if (!pedirInstalar) return ACC.comoInstalar(); pedirInstalar.prompt(); pedirInstalar.userChoice.finally(() => { pedirInstalar = null; pintar(); }); },
   comoInstalar() {
     alert(ANDROID ? '📲 En Chrome toca el menú ⋮ (arriba a la derecha) → "Instalar app" o "Agregar a la pantalla principal".'
       : '📲 En Safari toca Compartir (el cuadro con la flecha) → "Agregar a inicio".\n\nOjo: la app instalada empieza vacía. Antes haz un respaldo aquí y luego recupéralo allá.');
   },
-  irAjuste(v) { vista = 'ajustes'; pintar(); const d = $('aj-' + v); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
-  irSeccion(v) { const el = $(v); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.focus && el.tagName === 'INPUT') setTimeout(() => el.focus({ preventScroll: true }), 400); }
+  irAjuste(v) { hoja = null; vista = 'ajustes'; pintar(); const d = $('aj-' + v); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  irSeccion(v) { if (hoja) { hoja = null; pintar(); } const el = $(v); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el.focus && el.tagName === 'INPUT') setTimeout(() => el.focus({ preventScroll: true }), 400); }
 });
 // La primera vez que se ve la lista queda anotado (el aviso de respaldo espera a que exista la lista)
 const marcarEmpezar = () => { if (S.mes && !PRUEBA && !leerPref('empezar', '')) guardarPref('empezar', 'visto'); };

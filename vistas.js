@@ -138,7 +138,7 @@ function porCerrar() {
 function vCierre() {
   const k = porCerrar(); if (!k) return '';
   const [a, m, q] = k.split('-').map(Number), d = dividir(S.q[k]), sobra = Math.round(S.q[k].plan.dia - gasto(k, DIA));
-  return `<div class="k g ${sobra < 0 ? 'ojo' : 'bien'}"><h2>🎁 Así cerró la ${q === 1 ? '1ra' : '2da'} quincena de ${MESES[m - 1]} ${a}</h2>
+  return `<div class="k g ${sobra < 0 ? 'ojo' : 'bien'}" id="cierre"><h2>🎁 Así cerró la ${q === 1 ? '1ra' : '2da'} quincena de ${MESES[m - 1]} ${a}</h2>
     ${['comida', 'pasajes', 'gustos'].filter(id => d[id] || queda(k, id)).map(id => { const v = queda(k, id); return `<div class="f"><span>${emo(PARTE[id][0])} ${PARTE[id][0]}</span><b>${v < 0 ? 'Te pasaste ' + pesos(-v) : 'Sobró ' + pesos(v)}</b></div>`; }).join('')}
     <p><b>${sobra > 0 ? `En total te sobraron ${pesos(sobra)}. ¿Qué hacemos con eso?` : sobra < 0 ? `En total te pasaste por ${pesos(-sobra)}. Esta quincena arrancas con eso menos.` : 'Cerraste justo, sin que sobre ni falte.'}</b></p>
     ${sobra > 0 ? '<button class="p" data-a="cerrar" data-v="ahorro">🐷 Mandarlo al ahorro</button><button data-a="cerrar" data-v="gustos">🎉 Sumarlo a mis gustos</button>' : '<button data-a="cerrar" data-v="nada">Entendido</button>'}</div>`;
@@ -251,7 +251,7 @@ function filasTengo(t) {
 }
 function vTengo(t, filas, conSeparar = false) {
   const hoy = enFechaV(hoyF()), base = Math.max(1, suma(filas, f => Math.max(0, f[2])));
-  return `<div class="h"><span class="m">${t.hay ? `📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} tienes` : '⏳ Cuando te paguen tendrás'}</span>
+  return `<div class="h" id="tengo"><span class="m">${t.hay ? `📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} tienes` : '⏳ Cuando te paguen tendrás'}</span>
     <div class="num">${pesos(t.total)}</div>
     <p class="m">${t.hay ? `Según el sueldo y los pagos que has registrado${conSeparar ? ' · <button class="enlace-h" data-a="corregirSueldo">✏️ Corregir sueldo</button>' : ''}` : 'La mitad de lo que ganas al mes'}</p>
     ${conSeparar ? vBarraSeparar() : `<div class="stack">${filas.map(f => `<i style="width:${Math.max(0, f[2]) / base * 100}%;background:${f[3]}"></i>`).join('')}</div>`}</div>`;
@@ -269,7 +269,7 @@ function vBarraSeparar() {
     <div class="info-s" aria-live="polite">${info}</div>`;
 }
 function vSaldos(filas) {
-  return `<div class="k"><h2>👛 Lo que te queda de cada cosa</h2>${filas.map(f => `<div class="it"><div class="f">${ico(emo(f[0]))}<span style="flex:1"><b>${f[0]}</b><br><span class="m">${html(f[1])}</span></span>
+  return `<div class="k" id="saldos"><h2>👛 Lo que te queda de cada cosa</h2>${filas.map(f => `<div class="it"><div class="f">${ico(emo(f[0]))}<span style="flex:1"><b>${f[0]}</b><br><span class="m">${html(f[1])}</span></span>
     <b class="monto" ${f[2] < 0 ? 'style="color:#A3261F"' : ''}>${pesos(f[2])}</b></div>
     ${f[4] ? `<div class="bar"><i style="width:${Math.min(100, Math.max(0, f[2] / f[4] * 100))}%;background:${f[3]}"></i></div>` : ''}</div>`).join('')}</div>`;
 }
@@ -277,12 +277,12 @@ function vSaldos(filas) {
 function vHoy() {
   const r = resumen(), hay = !!S.q[r.k], c = consejos()[0], prox = !!S.q[mover(r.k, 1)], t = tengo(), filas = filasTengo(t);
   const viene = S.cuentas.filter(activa).map(x => ({ x, v: vence(x) })).filter(o => o.v.dias <= 20).sort((a, b) => a.v.dias - b.v.dias);
-  const sueldo = hay && prox ? '' : `<div class="k g"><b>💵 ${hay ? '¿Llegó tu próximo sueldo?' : '¿Ya te pagaron esta quincena?'}</b><label class="m" for="sueldo">¿Cuánto llegó?</label>${dinero('sueldo', S.mes / 2)}
+  const sueldo = hay && prox ? '' : `<div class="k g" id="q-sueldo"><b>💵 ${hay ? '¿Llegó tu próximo sueldo?' : '¿Ya te pagaron esta quincena?'}</b><label class="m" for="sueldo">¿Cuánto llegó?</label>${dinero('sueldo', S.mes / 2)}
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
-  const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
-  return `${vEmpezar()}
-  ${vTengo(t, filas, true)}
+  const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info" id="perfil-k"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
+  return `${vTengo(t, filas, true)}
+  ${vAvisoEmpezar()}
   ${vAvisoRespaldo()}
   ${extraHoy()}
   ${vCubrir()}
@@ -290,11 +290,10 @@ function vHoy() {
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
-  ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
-  ${hoja ? '' : vRegistro()}
+  ${c ? `<div class="k ${c[0]}" id="consejo"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
   ${hay ? vMover() : ''}
-  <div class="k"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
+  <div class="k" id="viene"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
   ${vMetas()}
   ${hay ? sueldo : ''}`;
 }

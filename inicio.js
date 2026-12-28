@@ -29,10 +29,9 @@ function pintar() {
   // Pantalla principal
   let t = pintarColor(W ? vGuia() : VISTAS[vista][1]());
   if (!W && vista !== 'ajustes') t = tapar(t);
-  $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
-  abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
   // Estilo B: emojis en el contenido; íconos de línea solo en el menú, el encabezado y las filas de Ajustes
-  document.querySelectorAll('#app .ico.ios').forEach(iconizar);
+  pintarEn($('app'), (PRUEBA ? vPrueba() : '') + t, true);
+  abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
 
   // Encabezado y menú
   document.body.classList.toggle('en-prueba', PRUEBA);
@@ -44,10 +43,10 @@ function pintar() {
   iconizar($('nav'));
 
   // Hoja que sube desde abajo (anotar, editar o pegar respaldo)
-  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : vRestaurarHoja();
+  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : hoja.tipo === 'empezar' ? vEmpezar() : vRestaurarHoja();
   if (hoja && !cont) hoja = null;
   const h = hoja?.tipo === 'restaurar' ? pintarColor(cont) : tapar(pintarColor(cont));
-  $('hoja').innerHTML = hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Anotar"><div class="asa" aria-hidden="true"></div>${h}</div>` : '';
+  pintarEn($('hoja'), hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="${hoja.tipo === 'empezar' ? 'Para empezar bien' : 'Anotar'}"><div class="asa" aria-hidden="true"></div>${h}</div>` : '', false);
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
 
@@ -59,6 +58,40 @@ function pintar() {
   // Botón atrás de Android y la lista para empezar
   sincronizarAtras();
   marcarEmpezar();
+}
+
+// Cambia solo lo que cambió en la pantalla, en vez de borrarla y dibujarla de nuevo.
+// Así no titila al tocar algo (los emojis y las barras se quedan quietos).
+function morfar(viejo, nuevo) {
+  const b = [...nuevo.childNodes], ids = new Set(b.filter(n => n.nodeType === 1 && n.id).map(n => n.id));
+  b.forEach((n, i) => {
+    let o = viejo.childNodes[i];
+    // Las tarjetas con nombre (id) se buscan por su nombre aunque hayan cambiado de lugar
+    if (n.nodeType === 1 && n.id) {
+      const igual = [...viejo.children].find(c => c.id === n.id);
+      if (!igual) return viejo.insertBefore(n, o || null);
+      if (igual !== o) { viejo.insertBefore(igual, o || null); o = igual; }
+    } else if (o && o.nodeType === 1 && o.id && ids.has(o.id)) return viejo.insertBefore(n, o);
+    if (!o) return viejo.appendChild(n);
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.id !== n.id)) return viejo.replaceChild(n, o);
+    if (o.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return; }
+    // Atributos (las secciones plegables recuerdan si estaban abiertas)
+    for (const at of [...o.attributes]) if (!n.hasAttribute(at.name) && !(at.name === 'open' && o.nodeName === 'DETAILS')) o.removeAttribute(at.name);
+    for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+    // Campos: quedan como los pide la pantalla nueva (igual que antes)
+    if (o.nodeName === 'INPUT') { if (/^(checkbox|radio)$/.test(o.type)) o.checked = n.hasAttribute('checked'); else { const v = n.getAttribute('value') || ''; if (o.value !== v) o.value = v; } }
+    if (o.nodeName === 'TEXTAREA') { if (o.value !== n.textContent) o.value = n.textContent; return; }
+    const sel = o.nodeName === 'SELECT' ? (n.querySelector('option[selected]') || n.querySelector('option'))?.getAttribute('value') : null;
+    morfar(o, n);
+    if (sel !== null && sel !== undefined && o.value !== sel) o.value = sel;
+  });
+  while (viejo.childNodes.length > b.length) viejo.removeChild(viejo.lastChild);
+}
+function pintarEn(el, html, ios) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  if (ios) t.content.querySelectorAll('.ico.ios').forEach(iconizar);
+  dibujarEmojis(t.content);
+  morfar(el, t.content);
 }
 
 // ---------- Lo primero que hace la app al abrir ----------

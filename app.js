@@ -88,8 +88,9 @@ function atender() {
   const h = pendiente; if (!h || !S.mes) return;
   pendiente = null;
   if (h[1] === 'pago') return registrar(h[2]);
-  if (h[1] === 'ingreso') { vista = 'hoy'; R = { ...R, tipo: 'ingreso', n: h[2], m: '' }; pintar(); return ingreso(); }
-  if (h[1] === 'puedo') { vista = 'hoy'; R = { ...R, tipo: 'gasto', n: h[2], m: '', cat: null }; pintar(); $('registro')?.scrollIntoView({ block: 'center' }); return puedo(); }
+  // ¿Puedo? e ingreso usan la hoja de anotar (la que abre el botón ＋)
+  if (h[1] === 'ingreso') { vista = 'hoy'; R = { ...R, tipo: 'ingreso', n: h[2], m: '' }; hoja = { tipo: 'registro', anim: true }; pintar(); return ingreso(); }
+  if (h[1] === 'puedo') { vista = 'hoy'; R = { ...R, tipo: 'gasto', n: h[2], m: '', cat: null }; hoja = { tipo: 'registro', anim: true }; pintar(); return puedo(); }
   const d = new Date(hoyF() + 'T12:00'); d.setDate(d.getDate() + 4);
   recibir(quin(fecha(d)), leerMonto(conMillones(h[2])));
 }
@@ -250,7 +251,7 @@ function cerrar(destino) {
 }
 
 Object.assign(ACC, {
-  ver(v) { vista = v; pintar(); scrollTo(0, 0); },
+  ver(v) { hoja = null; vista = v; pintar(); scrollTo(0, 0); },
   guia() { abrirGuia(); pintar(); scrollTo(0, 0); },
   perfil() { abrirGuia(); W.solo = 3; pintar(); scrollTo(0, 0); },
   modo(v) { W.d.modo = v; pintar(); },
@@ -351,8 +352,8 @@ Object.assign(ACC, {
   rtipo(v) { R.tipo = v; pintar(); },
   rcat(v) { R.cat = R.cat === v ? null : v; marcarTiles('rcat', R.cat); },
   rfuente(v) { R.fuente = v; marcarTiles('rfuente', v); },
-  nuevaCat(v) { hoja = null; NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
-  volverReg() { vista = NC?.de || 'hoy'; NC = null; pintar(); scrollTo(0, 0); },
+  nuevaCat(v) { const deHoja = !!hoja; hoja = null; NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista, hoja: deHoja }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
+  volverReg() { const h = NC?.hoja; vista = NC?.de || 'hoy'; NC = null; if (h) hoja = { tipo: 'registro', anim: true }; pintar(); scrollTo(0, 0); },
   ncico(v) { NC.e = v; marcarTiles('ncico', v); $('ncver').querySelector('.ico').textContent = v; },
   nccol(v) { NC.col = v; marcarTiles('nccol', v); $('ncver').style.setProperty('--cc', v); },
   ncparte(v) { NC.p = v; marcarTiles('ncparte', v); },
@@ -368,8 +369,9 @@ Object.assign(ACC, {
     const id = (g ? 'u_' : 'f_u') + uid();
     if (g) { S.cats.push({ id, n, e: NC.e, col: NC.col, p: NC.p }); R.cat = id; R.tipo = 'gasto'; }
     else { S.fuentes.push({ id, n, e: NC.e, col: NC.col }); R.fuente = id; R.tipo = 'ingreso'; }
-    vista = NC.de === 'ajustes' ? 'ajustes' : 'hoy'; NC = null; listo();
-    if (vista === 'hoy') $('registro')?.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
+    vista = NC.de === 'ajustes' ? 'ajustes' : NC.de || 'hoy';
+    if (NC.hoja) hoja = { tipo: 'registro', anim: true };
+    NC = null; listo(); scrollTo(0, 0);
     toast(`${g ? '🏷️' : '💰'} Categoría ${n} creada`);
   },
   inga(v) {

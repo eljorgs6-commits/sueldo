@@ -468,3 +468,10 @@ img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;displa
 .asi .flecha-b{display:block;text-align:center;font-style:normal;opacity:.45;line-height:1;margin-top:4px}
 .falla summary{cursor:pointer}
 .emo img.emoji-r{width:1em;height:1em;vertical-align:-.12em}
+/* Aviso corto "Deja Rinde listo" en Hoy (la lista completa sale en la hoja) */
+.aviso-emp{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 14px}
+.aviso-emp .ae-abrir{flex:1;display:flex;align-items:center;gap:8px;background:none;border:0;padding:2px 0;text-align:left;min-height:0;color:inherit}
+.aviso-emp .ae-t{flex:1;line-height:1.35}
+.aviso-emp .flecha{font-size:22px;opacity:.5}
+.aviso-emp .ae-x{background:none;border:0;min-height:0;padding:6px 8px;opacity:.5;font-size:15px}
+#hoja .empezar .f h2{flex:1}

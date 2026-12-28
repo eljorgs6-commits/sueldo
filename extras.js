@@ -110,7 +110,7 @@ function vRestaurarHoja() {
 let ultimoDesliz = 0;
 Object.assign(ACC, {
   abrirHoja(v) {
-    if (v === 'restaurar') hoja = { tipo: 'restaurar', anim: true };
+    if (v === 'restaurar' || v === 'empezar') hoja = { tipo: v, anim: true };
     else { if (vista === 'nueva') return; hoja = { tipo: 'registro', anim: true }; }
     pintar();
     setTimeout(() => { if (hoja?.tipo === 'registro') $(R.tipo === 'gasto' ? 'pago' : 'ing')?.focus({ preventScroll: true }); }, 280);
