@@ -75,39 +75,7 @@ function extraHoy() {
   return racha + resumen;
 }
 
-// ---------- 📆 Resumen del mes ----------
 const mesAnterior = m => { const [a, n] = m.split('-').map(Number); return fecha(new Date(a, n - 2, 1)).slice(0, 7); };
-function datosMes(m) {
-  const l = S.pagos.filter(p => !p.ini && p.f.startsWith(m)), dia = l.filter(p => DIA.includes(p.c) || IMPREV.includes(p.c));
-  const porCat = {}; dia.forEach(p => porCat[p.c] = (porCat[p.c] || 0) + p.m);
-  const porDia = {}; l.filter(p => !p.cu).forEach(p => porDia[p.f] = (porDia[p.f] || 0) + p.m);
-  const top = Object.entries(porCat).sort((a, b) => b[1] - a[1])[0], caro = Object.entries(porDia).sort((a, b) => b[1] - a[1])[0];
-  const fin = m === hoyF().slice(0, 7) ? Number(hoyF().slice(8)) : ultimo(m), p0 = primerDia() || hoyF();
-  const desde = p0.startsWith(m) ? Number(p0.slice(8)) : p0 < m ? 1 : fin + 1;
-  return {
-    total: suma(l, p => p.m), dia: suma(dia, p => p.m), top, caro, sinGastos: Math.max(0, fin - desde + 1 - Object.keys(porDia).length),
-    ahorro: suma(Object.entries(S.q).filter(([k, x]) => k.startsWith(m) && separado(x).ahorro), ([, x]) => x.plan.ahorro),
-    extra: suma(S.ing.filter(i => i.f.startsWith(m)), i => i.m), n: l.length
-  };
-}
-function vResumenMes() {
-  const h = hoyF().slice(0, 7), meses = [h, mesAnterior(h), mesAnterior(mesAnterior(h))].filter(m => S.pagos.some(p => !p.ini && p.f.startsWith(m)));
-  if (!meses.length) return '';
-  const m = meses.includes(mesRes) ? mesRes : (Number(hoyF().slice(8)) <= 7 && meses[1]) || meses[0], d = datosMes(m), a = datosMes(mesAnterior(m));
-  const cambio = a.dia ? Math.round((d.dia - a.dia) / a.dia * 100) : null, nom = mm => NOMBRE_MES[Number(mm.slice(5)) - 1];
-  const caja = (e, t, v, s = '') => `<div class="res"><span class="e">${e}</span><span class="m">${t}</span><b>${v}</b>${s ? `<span class="m">${s}</span>` : ''}</div>`;
-  return `<div class="k g" id="resumen"><div class="f"><h2>📆 Tu resumen de ${nom(m).toLowerCase()}</h2></div>
-    ${meses.length > 1 ? `<div class="chips">${meses.map(x => `<button data-a="mesRes" data-v="${x}" aria-pressed="${x === m}">${nom(x)}</button>`).join('')}</div>` : ''}
-    <div class="resumen">
-      ${caja('💸', 'Gastaste en el día a día', pesos(d.dia), cambio === null ? '' : `${cambio > 0 ? '📈' : '📉'} ${Math.abs(cambio)}% ${cambio > 0 ? 'más' : 'menos'} que ${nom(mesAnterior(m)).toLowerCase()}`)}
-      ${caja('🐷', 'Separaste para ahorro', pesos(d.ahorro))}
-      ${caja(d.top ? ecat(d.top[0]) : '🛍️', 'Donde más se te fue', d.top ? CATS[d.top[0]][0] : '—', d.top ? pesos(d.top[1]) : '')}
-      ${caja('🔥', 'Tu día más caro', d.caro ? fecha2(d.caro[0]) : '—', d.caro ? pesos(d.caro[1]) : '')}
-      ${caja('🧘', 'Días sin gastos', String(d.sinGastos), d.sinGastos >= 5 ? '¡Bien!' : '')}
-      ${caja('💰', 'Ingresos extra', pesos(d.extra))}
-    </div>
-    <p class="m">${cambio === null ? `Anotaste ${d.n} movimientos.` : cambio <= 0 ? `🙌 Gastaste menos que el mes anterior. ¡Así se hace!` : `👀 Gastaste más que el mes anterior. Revisa ${d.top ? CATS[d.top[0]][0] : 'tus gastos'}.`}</p></div>`;
-}
 
 // ---------- 🔍 Buscador ----------
 function resultadosBusqueda() {
@@ -119,7 +87,6 @@ function resultadosBusqueda() {
   return `<div class="tres"><div><span class="m">Veces</span><b>${l.length}</b></div><div><span class="m">En total</span><b>${pesos(suma(l, p => p.m))}</b></div><div><span class="m">Este mes</span><b>${pesos(esteMes)}</b></div></div>
     ${l.slice(0, 30).map(filaPago).join('')}${l.length > 30 ? `<p class="m">…y ${l.length - 30} más.</p>` : ''}`;
 }
-const vBuscador = () => S.pagos.some(p => !p.ini) ? `<div class="k g"><input id="busca" type="search" placeholder="🔍 Buscar gastos: rappi, uber, mercado…" value="${html(busqueda)}" autocomplete="off" aria-label="Buscar gastos"><div id="busres">${resultadosBusqueda()}</div></div>` : '';
 
 // ---------- ✏️ Editar un gasto ----------
 function vEditar() {
@@ -177,16 +144,7 @@ Object.assign(ACC, {
     ACC.quitaPago(id);
     if (S.pagos.length < antes) { hoja = null; ED = null; pintar(); toast('🗑️ Gasto borrado'); }
   },
-  mesRes(v) { mesRes = v; pintar(); },
-  verResumen(v) { guardarPref('resumen-visto', v); mesRes = v; vista = 'datos'; pintar(); setTimeout(() => $('resumen')?.scrollIntoView({ block: 'start' }), 50); }
 });
-// Si restauras desde la primera pregunta, salta directo a tus datos
-const restaurarBase = ACC.restaurar;
-ACC.restaurar = () => { restaurarBase(); if (S.mes && W) { W = null; hoja = null; vista = 'hoy'; pintar(); } };
-// Al borrar desde la lista, si estaba deslizado, se cierra
-const quitaPagoBase = ACC.quitaPago;
-ACC.quitaPago = v => { cerrarDeslices(); quitaPagoBase(v); };
-
 // ---------- ← Deslizar para editar o borrar ----------
 const cerrarDeslices = except => document.querySelectorAll('.desliza.abierto').forEach(d => { if (d !== except) { d.classList.remove('abierto'); d.querySelector('.frente').style.transform = ''; } });
 let toque = null;
@@ -332,26 +290,3 @@ function celebrar() {
     setTimeout(mostrar, 600);
   }
 }
-const NOMBRE_VISTA = { hoy: 'Hoy', calendario: 'Calendario', creditos: 'Créditos', datos: 'Datos', consejos: 'Consejos', todo: 'Todo', ajustes: 'Ajustes', auto: 'Automatizaciones', nueva: 'Nueva categoría' };
-const pintarConExtras = pintar;
-pintar = () => {
-  pintarConExtras();
-  // Hoja
-  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : vRestaurarHoja();
-  if (hoja && !cont) hoja = null;
-  let t = pintarColor(cont);
-  if (oculto() && hoja?.tipo !== 'restaurar') t = t.replace(/\$\d[\d.]*/g, () => '$•••');
-  $('hoja').innerHTML = hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Anotar"><div class="asa" aria-hidden="true"></div>${t}</div>` : '';
-  if (hoja) hoja.anim = false;
-  document.body.classList.toggle('con-hoja', !!hoja);
-  // Botón ＋
-  $('fab').hidden = !!W || !!hoja || ['nueva', 'auto', 'ajustes'].includes(vista) || !S.mes;
-  // Título que aparece arriba al bajar
-  $('tit').textContent = W ? '' : NOMBRE_VISTA[vista] || '';
-  celebrar();
-};
-addEventListener('scroll', () => $('cabeza').classList.toggle('scroll', scrollY > 70), { passive: true });
-
-// Arranque
-if (leerPref('pin', '')) { pinModo = 'abrir'; pintarCandado(); }
-pintar();

@@ -1,0 +1,73 @@
+// ===== Arranque: pantallas, menú, cómo se dibuja todo y lo primero que hace la app =====
+// Este archivo va de último: aquí se junta todo lo de los demás.
+
+// Pantallas. Las que tienen nombre salen en el menú de abajo.
+const VISTAS = {
+  hoy: ['🏠<br>Hoy', vHoy], calendario: ['📅<br>Calendario', vCalendario], creditos: ['💳<br>Créditos', vCreditos],
+  datos: ['📊<br>Datos', vDatos], consejos: ['💡<br>Consejos', vConsejos], todo: ['🌎<br>Todo', vTodo],
+  ajustes: ['', vAjustes], nueva: ['', vNueva], auto: ['', vAuto]
+};
+// Título que aparece arriba al bajar la pantalla
+const NOMBRE_VISTA = { hoy: 'Hoy', calendario: 'Calendario', creditos: 'Créditos', datos: 'Datos', consejos: 'Consejos', todo: 'Todo', ajustes: 'Ajustes', auto: 'Automatizaciones', nueva: 'Nueva categoría' };
+
+// Paleta: los colores escritos en mayúscula pasan a las variables de estilos.css (cambian con el tema)
+const COLOR = {
+  '#6B46B5': '--c1', '#3FA7C4': '--c2', '#D9A21B': '--c3', '#2B6CB0': '--c4', '#E07B1A': '--c5', '#C73E3A': '--c6', '#2F8F55': '--c7',
+  '#B0357A': '--c8', '#8A6A2F': '--c9', '#F7A03C': '--n', '#B79BE8': '--h1', '#65459F': '--h2', '#A3261F': '--rojo'
+};
+const pintarColor = t => t.replace(/#[0-9A-F]{6}/g, x => COLOR[x] ? `var(${COLOR[x]})` : x);
+// Si tienes "Ocultar montos" encendido, tapa los valores
+const tapar = t => oculto() ? t.replace(/\$\d[\d.]*/g, () => '$•••') : t;
+
+// Dibuja la pantalla completa. Se llama después de cada cambio.
+function pintar() {
+  // Recuerda qué secciones plegables estaban abiertas para no cerrarlas al actualizar
+  const abiertas = [...document.querySelectorAll('details[id][open]')].map(d => d.id);
+  cargarCats();
+  if (vista === 'nueva' && !NC) vista = 'hoy';
+
+  // Pantalla principal
+  let t = pintarColor(W ? vGuia() : VISTAS[vista][1]());
+  if (!W && vista !== 'ajustes') t = tapar(t);
+  $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
+  abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
+
+  // Encabezado y menú
+  document.body.classList.toggle('en-prueba', PRUEBA);
+  $('ojo').textContent = oculto() ? '🙈' : '👁️';
+  $('tit').textContent = W ? '' : NOMBRE_VISTA[vista] || '';
+  $('nav').innerHTML = W ? '' : Object.entries(VISTAS).filter(([, v]) => v[0]).map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
+  $('nav').hidden = !!W;
+
+  // Hoja que sube desde abajo (anotar, editar o pegar respaldo)
+  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : vRestaurarHoja();
+  if (hoja && !cont) hoja = null;
+  const h = hoja?.tipo === 'restaurar' ? pintarColor(cont) : tapar(pintarColor(cont));
+  $('hoja').innerHTML = hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Anotar"><div class="asa" aria-hidden="true"></div>${h}</div>` : '';
+  if (hoja) hoja.anim = false;
+  document.body.classList.toggle('con-hoja', !!hoja);
+
+  // Botón ＋ (no sale en las preguntas, en la hoja ni en Ajustes)
+  $('fab').hidden = !!W || !!hoja || ['nueva', 'auto', 'ajustes'].includes(vista) || !S.mes;
+
+  // Confeti y logros nuevos
+  celebrar();
+}
+
+// ---------- Lo primero que hace la app al abrir ----------
+addEventListener('scroll', () => $('cabeza').classList.toggle('scroll', scrollY > 70), { passive: true });
+addEventListener('hashchange', leerEnlace);
+if (!S.mes) abrirGuia();
+if (aplicarRecurrentes()) guardar();
+// Si ya tenías quincena registrada, le meto lo de las metas con fecha
+if (S.q[actual()] && !S.q[actual()].plan.metas && Object.keys(metasDe(actual())).length) { recalcular(true); guardar(); }
+// La meta que tenías antes (una sola) pasa a la lista de metas con lo que ya llevabas ahorrado
+if (S.metas.some(m => m.mig)) {
+  S.metas.forEach(m => { if (m.mig) { m.ap = Math.min(Math.max(0, Math.floor(ahorrado())), m.total); m.e = m.e || emo(m.n, '🎯'); delete m.mig; } });
+  guardar();
+}
+if (leerPref('pin', '')) { pinModo = 'abrir'; pintarCandado(); }
+pintar();
+leerEnlace();
+// Guarda los archivos de la app en el celular para que abra sin internet (ver sw.js)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

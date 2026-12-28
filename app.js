@@ -43,9 +43,17 @@ function leerGasto(t, forz = {}) {
   n = String(n || '').replace(/[\s\-–:$,.]+$/, '').trim();
   return { m, n: (n || 'Gasto').slice(0, 60) };
 }
+// Palabras que indican que te devolvieron plata (no es un gasto)
+const DEVOLUCION = /devoluci|devolvi|reembols|reverso|reversi|reintegr|cashback|cash back|anulaci/i;
 function registrar(t, forz = {}) {
   const { m, n } = leerGasto(t, forz), k = actual();
   if (!m) return toast('Escribe cuánto fue. Ejemplo: almuerzo 15 mil');
+  // Una devolución entra como ingreso a Gustos, también si llega por un atajo del banco
+  if (!forz.c && DEVOLUCION.test(t)) {
+    const { x } = sumarIngreso({ n: n[0].toUpperCase() + n.slice(1), m, f: hoyF(), k, t: 'f_devol', dest: 'gustos' });
+    vista = 'hoy'; hoja = null; R = { ...R, n: '', m: '', cat: null }; listo();
+    return toast(x ? `↩️ Devolución de ${pesos(m)}: la sumé a tus Gustos` : `↩️ Guardé la devolución de ${pesos(m)}. Se suma cuando registres el sueldo`);
+  }
   const cu = !forz.c && S.cuentas.find(c => activa(c) && simple(n).includes(simple(c.n)) && vence(c).dias <= 20);
   let c;
   if (cu) { pagarCuenta(cu, m); c = cu.t === 'c' ? 'creditos' : 'recibos'; }
@@ -237,7 +245,7 @@ function cerrar(destino) {
   x.fin = true; listo();
 }
 
-const ACC = {
+Object.assign(ACC, {
   ver(v) { vista = v; pintar(); scrollTo(0, 0); },
   guia() { abrirGuia(); pintar(); scrollTo(0, 0); },
   perfil() { abrirGuia(); W.solo = 3; pintar(); scrollTo(0, 0); },
@@ -382,6 +390,7 @@ const ACC = {
   recordar(v) { calendario(cuentaDe(v)); },
   quitaCredito(v) { if (!confirm('¿Quitar este crédito?')) return; S.cuentas = S.cuentas.filter(c => c.id !== v); recalcular(); listo(); },
   quitaPago(v) {
+    cerrarDeslices();
     const p = S.pagos.find(p => p.id === v); if (!p || !confirm('¿Borrar este pago?')) return;
     const c = p.cu && cuentaDe(p.cu);
     if (c) { delete c.pag[p.mes]; if (c.t === 'c') c.faltan = Math.min(c.total, c.faltan + 1); }
@@ -396,9 +405,13 @@ const ACC = {
     let d = null;
     try { d = limpiar(JSON.parse($('datos').value)); } catch {}
     if (!d) return toast('Ese respaldo no es válido');
-    if (confirm('Esto reemplaza tus datos actuales. ¿Continuar?')) { S = d; listo(); toast('✅ Datos recuperados'); }
+    if (!confirm('Esto reemplaza tus datos actuales. ¿Continuar?')) return;
+    S = d;
+    // Si restauras desde la primera pregunta, salta directo a tus datos
+    if (S.mes && W) { W = null; hoja = null; vista = 'hoy'; }
+    listo(); toast('✅ Datos recuperados');
   }
-};
+});
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) ACC[b.dataset.a](b.dataset.v); });
 document.addEventListener('keydown', e => {
@@ -451,12 +464,3 @@ document.addEventListener('change', e => {
 function marcarTiles(a, v, adivina = false) {
   document.querySelectorAll(`[data-a="${a}"]`).forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === v); b.classList.toggle('adivina', adivina && b.dataset.v === v); });
 }
-window.addEventListener('hashchange', leerEnlace);
-if (!S.mes) abrirGuia();
-if (aplicarRecurrentes()) guardar();
-// Si ya tenías quincena registrada, le meto lo de las metas con fecha
-if (S.q[actual()] && !S.q[actual()].plan.metas && Object.keys(metasDe(actual())).length) { recalcular(true); guardar(); }
-// La meta que tenías antes pasa a la lista de metas con lo que ya llevabas ahorrado
-if (S.metas.some(m => m.mig)) { S.metas.forEach(m => { if (m.mig) { m.ap = Math.min(Math.max(0, Math.floor(ahorrado())), m.total); m.e = m.e || emo(m.n, '🎯'); delete m.mig; } }); guardar(); }
-pintar();
-leerEnlace();

@@ -128,28 +128,14 @@ function vTodo() {
   const cats = DIA.map(x => [x, gasto(r.k, [x])]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...cats.map(x => x[1]));
   const ah = Math.max(0, ahorrado());
   return `${vTengo(t, filas)}
-  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${typeof carita === 'function' ? carita(ct) : ''} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
+  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${carita(ct)} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
     ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('🧾', 'Próximo pago', en(l.find(x => x.t === 'pago')), 'calendario')}
     ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
   ${c ? `<div class="k ${c[0]}"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
-  ${typeof vLogros === 'function' ? vLogros() : ''}
+  ${vLogros()}
   ${t.hay ? vSaldos(filas) : ''}
   <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
   <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
   ${metasActivas().length ? `<div class="k"><h2>🎯 Tus metas</h2>${metasActivas().map(m => `<div class="f"><span>${m.e} ${html(m.n)} <span class="m">· ${plazo(m)[1]}</span></span><b>${Math.min(100, Math.floor(tieneMeta(m) / m.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, tieneMeta(m) / m.total * 100)}%;background:#2F8F55"></i></div>`).join('')}</div>` : ''}`;
 }
 
-// Menú nuevo y paleta: cada color viejo pasa a uno de estilos.css
-const base = { ...VISTAS };
-Object.keys(VISTAS).forEach(k => delete VISTAS[k]);
-Object.assign(VISTAS, { hoy: base.hoy, calendario: ['📅<br>Calendario', vCalendario], creditos: base.creditos, datos: base.datos, consejos: base.consejos, todo: ['🌎<br>Todo', vTodo] });
-const COLOR = {
-  '#6B46B5': '--c1', '#3FA7C4': '--c2', '#D9A21B': '--c3', '#2B6CB0': '--c4', '#E07B1A': '--c5', '#C73E3A': '--c6', '#2F8F55': '--c7',
-  '#B0357A': '--c8', '#8A6A2F': '--c9', '#F7A03C': '--n', '#B79BE8': '--h1', '#65459F': '--h2', '#A3261F': '--rojo'
-};
-const pintarColor = t => t.replace(/#[0-9A-F]{6}/g, x => COLOR[x] ? `var(${COLOR[x]})` : x);
-pintar = () => {
-  $('app').innerHTML = pintarColor(W ? vGuia() : VISTAS[vista][1]());
-  $('nav').innerHTML = W ? '' : Object.entries(VISTAS).map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
-  $('nav').hidden = !!W;
-};

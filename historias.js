@@ -72,7 +72,7 @@ function dona(cats, total) {
     <div class="ley">${l.map(([k, v]) => `<div class="f"><span><i class="pt" style="background:${k === 'otros' ? '#9a90ad' : CATS[k][1]}"></i>${k === 'otros' ? '📦 Otras' : `${ecat(k)} ${CATS[k][0]}`}</span><b>${Math.round(v / total * 100)}%</b></div>`).join('')}</div></div>`;
 }
 
-function vDatos2() {
+function vDatos() {
   const r = rango(), c = cifras(r), hs = historias(r, c), k = actual(), p = quincena(k).plan;
   const caja = (e, v, t) => `<div class="res"><span class="e">${e}</span><b>${v}</b><span class="m">${t}</span></div>`;
   const pagos = [...S.pagos].filter(x => !x.ini).sort((a, b) => b.f.localeCompare(a.f));
@@ -97,7 +97,8 @@ function vDatos2() {
   <div class="k g"><h2>🧾 Movimientos</h2>
     ${pagos.length ? `<input id="busca" type="search" placeholder="🔍 Buscar: rappi, uber, mercado…" value="${html(busqueda)}" autocomplete="off" aria-label="Buscar gastos"><div id="busres">${resultadosBusqueda()}</div><span class="m">Toca un gasto para editarlo o deslízalo ←</span>` : ''}
     ${busqueda.trim() ? '' : (verTodos ? pagos.slice(0, 60) : pagos.slice(0, 6)).map(filaPago).join('') || '<p class="m">Todavía no hay gastos.</p>'}
-    ${!busqueda.trim() && pagos.length > 6 ? `<button data-a="verTodos">${verTodos ? 'Ver menos' : `Ver más (${Math.min(60, pagos.length)})`}</button>` : ''}</div>
+    ${!busqueda.trim() && pagos.length > 6 ? `<button data-a="verTodos">${verTodos ? 'Ver menos' : `Ver más (${Math.min(60, pagos.length)})`}</button>` : ''}
+    ${pagos.length ? `<button data-a="exportar" data-v="periodo">📥 Exportar a Excel (${r.p === 'año' ? 'año ' : ''}${r.nombre})</button>` : ''}</div>
   <details class="k" id="dMas"><summary><b>📊 Más detalles</b></summary><div class="g" style="margin-top:12px">
     <h2>🧭 A dónde va tu quincena</h2><div class="stack">${partes.map(x => `<i style="width:${x[1] / tot * 100}%;background:${x[2]}"></i>`).join('')}</div>
     ${partes.filter(x => x[1]).map(x => `<div class="f"><span><i class="pt" style="background:${x[2]}"></i>${emo(x[0])} ${x[0]}</span><span>${pesos(x[1])} <span class="m">${Math.round(x[1] / tot * 100)}%</span></span></div>`).join('')}
@@ -109,9 +110,33 @@ function vDatos2() {
     ${S.trans.length ? `<h2 style="margin-top:14px">↔️ Entre tus cuentas</h2>${[...S.trans].reverse().slice(0, 15).map(x => `<div class="f it">${ico('↔️')}<span style="flex:1">${html(x.n)}<br><span class="m">${x.f.split('-').reverse().join('/')}</span></span><b>${pesos(x.m)}</b><button class="chico" data-a="quitaTrans" data-v="${html(x.id)}" aria-label="Borrar">🗑️</button></div>`).join('')}` : ''}
   </div></details>`;
 }
-VISTAS.datos[1] = vDatos2;
+
+// ---------- 📥 Exportar a Excel ----------
+// Archivo .csv con punto y coma (así lo abre bien Excel en Colombia) y tildes correctas.
+function exportar(todo = false) {
+  const r = todo ? null : rango(), dentro = f => !r || r.dentro(f);
+  const celda = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const filas = [
+    ...S.pagos.filter(p => !p.ini && dentro(p.f)).map(p => [p.f, 'Gasto', p.n, CATS[p.c][0], (NOMBRE_PARTE[PARTE_CAT[p.c]] || (p.cu ? 'Pagos fijos' : '')).replace(/^\S+ /, ''), p.mp ? METODOS[p.mp][0] : '', -p.m]),
+    ...S.ing.filter(i => dentro(i.f)).map(i => [i.f, 'Ingreso', i.n, (FUENTES[i.t] || FUENTES.f_otro)[0], [i.r.ahorro && 'Ahorro', i.r.imprev && 'Imprevistos', i.r.gustos && 'Gustos'].filter(Boolean).join(' y '), '', i.m]),
+    ...S.trans.filter(x => dentro(x.f)).map(x => [x.f, 'Entre mis cuentas', x.n, '', '', '', 0])
+  ].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!filas.length) return toast('No hay movimientos para exportar en ese periodo');
+  const gastos = suma(filas.filter(f => f[1] === 'Gasto'), f => -f[6]), entradas = suma(filas.filter(f => f[1] === 'Ingreso'), f => f[6]);
+  const lineas = [['Fecha', 'Tipo', 'Descripción', 'Categoría', 'Parte', 'Cómo pagué', 'Valor'], ...filas.map(f => [f[0].split('-').reverse().join('/'), ...f.slice(1)]),
+    [], ['', '', 'Total gastos', '', '', '', -gastos], ['', '', 'Total ingresos extra', '', '', '', entradas]];
+  const csv = '\ufeff' + lineas.map(l => l.map(celda).join(';')).join('\r\n');
+  const nombre = `Rinde ${todo ? 'todo' : r.nombre} ${hoyF()}.csv`.replace(/\s+/g, ' ');
+  const archivo = new File([csv], nombre, { type: 'text/csv' });
+  // En el iPhone abre el menú de compartir: Guardar en Archivos, abrir en Excel, enviar...
+  if (navigator.canShare?.({ files: [archivo] })) return navigator.share({ files: [archivo], title: nombre }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(archivo); a.download = nombre; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast(`📥 Listo: ${filas.length} movimientos en ${nombre}`);
+}
 
 Object.assign(ACC, {
+  exportar(v) { exportar(v === 'todo'); },
   periodo(v) { periodo = v; perAtras = 0; pintar(); },
   perAtras(v) { perAtras = Number(v); pintar(); },
   verTodos() { verTodos = !verTodos; pintar(); },

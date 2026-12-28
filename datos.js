@@ -1,3 +1,5 @@
+// Acciones de los botones: cada archivo agrega las suyas con Object.assign(ACC, {...})
+const ACC = {};
 const $ = id => document.getElementById(id);
 const num = s => Number(String(s).replace(/\D/g, ''));
 const miles = n => Math.round(n).toLocaleString('es-CO');
@@ -130,7 +132,7 @@ function planear(s, k = actual()) {
   const cred = Math.round(suma(creditos(), c => cuota(c, k)));
   const libre = s - rec - cred, base = Math.max(0, libre - (S.comida + S.pasajes) / 2);
   // Las metas con fecha se apartan solas, antes de repartir lo que sobra. Si no alcanza, se reparte lo que haya.
-  const pideL = typeof metasDe === 'function' ? metasDe(k) : {}, pide = suma(Object.values(pideL), v => v), f = pide > base ? base / pide : 1;
+  const pideL = metasDe(k), pide = suma(Object.values(pideL), v => v), f = pide > base ? base / pide : 1;
   const metas = Object.fromEntries(Object.entries(pideL).map(([id, v]) => [id, Math.floor(v * f)]).filter(e => e[1] > 0)), meta = suma(Object.values(metas), v => v);
   const sobra = base - meta, ahorro = Math.floor(sobra * MODOS[S.modo][2] / 100), imprev = Math.floor(sobra * MODOS[S.modo][3] / 100);
   return { rec, cred, meta, pide, metas, ahorro, imprev, dia: Math.max(0, libre - meta - ahorro - imprev) };
@@ -300,7 +302,7 @@ function consejos() {
   if (r.x.plan.pide > r.x.plan.meta + 1000) add('ojo', 'No alcanza para todas tus metas', `Esta quincena tus metas pedían ${pesos(r.x.plan.pide)} y después de tus gastos fijos solo alcanzan ${pesos(r.x.plan.meta)}. Mueve una fecha o baja el valor de alguna meta.`);
   const pronto = metasActivas().filter(m => m.f && tieneMeta(m) < m.total && plazo(m)[1] === 'Corto plazo').sort((a, b) => a.f < b.f ? -1 : 1)[0];
   if (pronto) add('info', `⚡ ${pronto.n}: faltan ${pesos(pronto.total - tieneMeta(pronto))}`, `Aparta ${pesos(cuotaMeta(pronto))} por quincena para tenerla el ${pronto.f.split('-').reverse().join('/')}.`);
-  if (S.perfil.registro === 'auto' && typeof leerPref === 'function' && !leerPref('auto-pago', '') && !leerPref('auto-tarjeta', '')) add('info', 'Arma tus atajos para anotar solo', 'Ve a Ajustes → ⚡ Automatizaciones y sigue los pasos.');
+  if (S.perfil.registro === 'auto' && !leerPref('auto-pago', '') && !leerPref('auto-tarjeta', '')) add('info', 'Arma tus atajos para anotar solo', 'Ve a Ajustes → ⚡ Automatizaciones y sigue los pasos.');
   if (S.perfil.registro === 'voz' && !S.pagos.length) add('info', 'Dicta tus gastos', 'En el cuadro de registro toca 🎤 y di algo como "almuerzo 15 mil".');
   const diario = fijo / 30;
   if (diario) add('info', 'Tu fondo de imprevistos', fondo() > 0 ? `Tienes ${pesos(fondo())}: te alcanza para unos ${Math.floor(fondo() / diario)} días de gastos. Una buena meta es llegar a 90.` : 'Todavía está en cero. Empieza con lo de esta quincena, aunque parezca poco.');
