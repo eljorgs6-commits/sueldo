@@ -99,7 +99,8 @@ function listaSeparar(x, k) {
     ['comida', 'Comida', d.comida, '🛒 Mercado, almuerzos y domicilios'],
     ['pasajes', 'Pasajes', d.pasajes, '🚕 Para moverte toda la quincena'],
     ['gustos', 'Gustos', d.gustos, '🍿 Salidas, ropa y antojos'],
-    ['ahorro', 'Ahorro', d.ahorro, `🏦 Pásalo a otra cuenta o bolsillo${metasActivas().length ? `. Es para: ${metasActivas().map(m => `${m.e} ${m.n}`).join(', ')}` : ''}`],
+    ...metasActivas().filter(m => x.plan.metas?.[m.id]).map(m => ['meta_' + m.id, m.n, x.plan.metas[m.id], `🎯 Para tu meta${m.f ? `, que es para el ${fecha2(m.f)}` : ''}`, m.e]),
+    ['ahorro', 'Ahorro', d.ahorro, '🏦 Pásalo a otra cuenta o bolsillo'],
     ['imprev', 'Imprevistos', d.imprev, '🩹 Guárdalo aparte, solo para urgencias']
   ].filter(f => Math.round(f[2]));
 }
@@ -107,11 +108,11 @@ function listaSeparar(x, k) {
 function vSeparar() {
   const k = actual(), x = quincena(k), hay = !!S.q[k], l = listaSeparar(x, k), sep = separado(x);
   const falta = suma(l.filter(f => !sep[f[0]]), f => f[2]), listos = l.filter(f => sep[f[0]]).length;
-  const filas = l.map(([id, n, m, nota]) => hay && sep[id]
+  const filas = l.map(([id, n, m, nota, e]) => hay && sep[id]
     ? `<div class="f it hecho">${ico('✅', 'ok')}<span style="flex:1"><b>${html(n)}</b><br><span class="m">Separado y guardado</span></span><b class="monto">${pesos(m)}</b>
       <button class="chico" data-a="desmarcar" data-v="${html(id)}" aria-label="Desmarcar ${html(n)}">✏️</button></div>`
-    : `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}">` : ico(emo(n))}
-      <span style="flex:1"><b>${hay ? emo(n) + ' ' : ''}${html(n)}</b><br><span class="m">${html(nota)}</span></span><b class="monto">${pesos(m)}</b></label>`).join('');
+    : `<label class="f it">${hay ? `<input type="checkbox" data-sep="${html(id)}">` : ico(e || emo(n))}
+      <span style="flex:1"><b>${hay ? (e || emo(n)) + ' ' : ''}${html(n)}</b><br><span class="m">${html(nota)}</span></span><b class="monto">${pesos(m)}</b></label>`).join('');
   if (hay && !Math.round(falta)) return `<details class="k bien"><summary><b>🎉 Ya separaste todo. ¡Bien hecho!</b></summary>${filas}</details>`;
   return `<div class="k"><div class="f"><h2>✂️ ${hay ? 'Separa así tu plata' : 'Cuando te paguen, separa así'}</h2>${hay ? `<span class="pill">${listos} de ${l.length}</span>` : ''}</div>
     <p class="m">${hay ? `Marca cada una cuando la separes. Te falta separar <b>${pesos(falta)}</b>.` : `De ${pesos(S.mes / 2)} que te llegan en la quincena:`}</p>${filas}</div>`;
@@ -125,7 +126,8 @@ const marcarSep = (id, v) => {
 document.addEventListener('change', e => {
   const id = e.target.dataset.sep; if (!id || !e.target.checked) return;
   marcarSep(id, true);
-  toast(id === 'ahorro' ? `🐷 Listo, ${pesos(S.q[actual()].plan.ahorro)} ya cuentan en tu ahorro` : '✅ Marcado y guardado');
+  const x = S.q[actual()], mt = id.startsWith('meta_') && S.metas.find(m => 'meta_' + m.id === id);
+  toast(id === 'ahorro' ? `🐷 Listo, ${pesos(x.plan.ahorro)} ya cuentan en tu ahorro` : mt ? `🎯 Listo, ${pesos(x.plan.metas[mt.id])} sumados a ${mt.n}` : '✅ Marcado y guardado');
 });
 
 function porCerrar() {
@@ -240,7 +242,8 @@ function filasTengo(t) {
     ['Quincenas anteriores', 'Lo que sobró o faltó de comida, pasajes y gustos', t.antes, '#2B6CB0'],
     ['Recibos', nombres(S.cuentas.filter(c => c.t === 'r')), t.rec, '#E07B1A'],
     ['Créditos', nombres(creditos().filter(activa)), t.cred, '#C73E3A'],
-    ['Ahorro', !t.hay || ok ? (metasActivas().map(m => m.n).join(', ') || 'Para tus metas') : 'Falta marcar lo de esta quincena', t.ahorro, '#2F8F55'],
+    ['Metas', metasActivas().map(m => `${m.e} ${m.n}`).join(', ') || 'Lo separado para tus metas', t.meta || 0, '#D9A21B'],
+    ['Ahorro', !t.hay || ok ? 'Tu colchón y lo que no tiene meta' : 'Falta marcar lo de esta quincena', t.ahorro, '#2F8F55'],
     ['Imprevistos', 'Para urgencias', t.imprev, '#B0357A']
   ].filter(f => Math.round(f[2]) || f[4]);
 }
@@ -288,7 +291,8 @@ function filaMeta(m) {
   return `<div class="meta">
     <div class="f">${ico(m.e, lista ? 'ok' : '')}<span style="flex:1"><b>${html(m.n)}</b><br><span class="plazo ${pt === 'Corto plazo' ? 'corto' : pt === 'Ya pasó la fecha' ? 'tarde' : ''}">${pe} ${pt}</span>${m.f ? ` <span class="m">· ${fecha2(m.f)}</span>` : ''}</span><b class="monto">${pct}%</b></div>
     <div class="bar"><i style="width:${pct}%;background:#2F8F55"></i></div>
-    <span class="m">${pesos(tiene)} de ${pesos(m.total)}${lista ? '' : cuota ? ` · aparta <b>${pesos(cuota)}</b> por quincena` : ` · faltan ${pesos(m.total - tiene)}`}</span>
+    <span class="m">${pesos(tiene)} de ${pesos(m.total)}${lista ? '' : ` · faltan ${pesos(m.total - tiene)}`}</span>
+    ${lista ? '' : cuota ? `<span class="auto">⚙️ Se aparta solo: <b>${pesos(cuota)}</b> esta quincena, en "Separa así tu plata"</span>` : !m.f ? '<span class="m">💡 Ponle fecha (✏️) y se aparta sola cada quincena.</span>' : ''}
     ${lista ? `<div class="caja bien"><b>🎉 ¡Lo lograste!</b><span>Cuando la uses, márcala y la saco de tu ahorro.</span><button class="p" data-a="metaUsada" data-v="${html(m.id)}">✅ Ya la usé</button></div>`
     : abonando === m.id ? `<div class="f">${dinero('abm', 0, String(miles(Math.min(libreMetas(), m.total - tiene) || 50000)))}<button class="p chico" data-a="abonar" data-v="${html(m.id)}">Abonar</button><button class="chico" data-a="abrirAbono" data-v="">✕</button></div>
       <span class="m">Tienes ${pesos(libreMetas())} de ahorro sin asignar.</span>`
@@ -345,7 +349,7 @@ const barras = (l, alto, claro) => { const max = Math.max(1, ...l.map(x => x[1])
 function vDatos() {
   const h = enFechaV(hoyF()), k = actual(), a = h.getFullYear(), ant = mover(k, -1), p = quincena(k).plan;
   const seis = [5, 4, 3, 2, 1, 0].map(i => { const d = new Date(a, h.getMonth() - i, 1), m = fecha(d).slice(0, 7); return [MESES[d.getMonth()], suma(Object.entries(S.q).filter(([j, x]) => j.startsWith(m) && separado(x).ahorro), ([, x]) => x.plan.ahorro)]; });
-  const partes = [['Día a día', p.dia, '#6B46B5'], ['Recibos', p.rec, '#E07B1A'], ['Créditos', p.cred, '#C73E3A'], ['Ahorro', p.ahorro, '#2F8F55'], ['Imprevistos', p.imprev, '#B0357A']], tot = Math.max(1, suma(partes, x => x[1]));
+  const partes = [['Día a día', p.dia, '#6B46B5'], ['Recibos', p.rec, '#E07B1A'], ['Créditos', p.cred, '#C73E3A'], ['Metas', p.meta || 0, '#D9A21B'], ['Ahorro', p.ahorro, '#2F8F55'], ['Imprevistos', p.imprev, '#B0357A']], tot = Math.max(1, suma(partes, x => x[1]));
   const cats = DIA.map(c => [c, gasto(k, [c]), gasto(ant, [c])]).filter(x => x[1] || x[2]), mc = Math.max(1, ...cats.map(x => x[1]));
   const sem = [1, 2, 3, 4, 5, 6, 0].map(n => [['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][n], suma(S.pagos.filter(x => !x.ini && DIA.includes(x.c) && x.f.startsWith(a + '-') && new Date(x.f + 'T12:00').getDay() === n), x => x.m)]);
   const rep = {};

@@ -272,7 +272,7 @@ const ACC = {
     const m = S.metas.find(x => x.id === v), a = num($('abm').value), libre = libreMetas(); if (!m) return;
     if (!a) return toast('Escribe cuánto quieres abonar');
     if (a > libre) return toast(libre ? `Solo tienes ${pesos(libre)} de ahorro sin asignar` : 'No tienes ahorro sin asignar. Primero marca tu ahorro en "Separa así tu plata"');
-    m.ap += Math.min(a, m.total - tieneMeta(m)); abonando = null; listo();
+    m.ap += Math.min(a, m.total - tieneMeta(m)); abonando = null; recalcular(true); listo();
     toast(tieneMeta(m) >= m.total ? `🎉 ¡Completaste ${m.n}!` : `🎯 Abonaste ${pesos(a)} a ${m.n}`);
   },
   repartirMetas() {
@@ -280,7 +280,7 @@ const ACC = {
     // Primero lo que le toca a cada meta por quincena (la más cercana primero), luego lo que sobre en orden
     act.filter(m => m.f).forEach(m => { const v = Math.min(libre, cuotaMeta(m)); m.ap += v; libre -= v; });
     act.forEach(m => { const v = Math.min(libre, m.total - tieneMeta(m)); m.ap += v; libre -= v; });
-    abonando = null; listo(); toast(antes - libre ? `⚡ Repartí ${pesos(antes - libre)} entre tus metas` : 'Tus metas ya están completas');
+    abonando = null; recalcular(true); listo(); toast(antes - libre ? `⚡ Repartí ${pesos(antes - libre)} entre tus metas` : 'Tus metas ya están completas');
   },
   mplazo(v) { $('mt_f').value = Number(v) ? sumar(hoyF(), Number(v)) : ''; marcarTiles('mplazo', v); },
   guardarMeta() {
@@ -290,20 +290,22 @@ const ACC = {
     const m = S.metas.find(x => x.id === metaEdit);
     if (m) Object.assign(m, { n, total, f, ya, e: emo(n, '🎯') });
     else S.metas.push({ id: uid(), n, e: emo(n, '🎯'), total, f, ya, ap: 0 });
-    metaEdit = null; listo();
+    metaEdit = null; recalcular(true); listo();
     const nueva = m || S.metas[S.metas.length - 1], c = cuotaMeta(nueva);
-    toast(`🎯 ${n}: ${c ? `aparta ${pesos(c)} por quincena` : 'meta guardada'}`);
+    toast(`🎯 ${n}: ${c ? `se apartan ${pesos(c)} solos esta quincena` : nueva.f ? 'meta guardada' : 'meta guardada. Ponle fecha para que se aparte sola'}`);
   },
   editMeta(v) { metaEdit = v || null; pintar(); if (v) $('dMeta')?.scrollIntoView({ block: 'center' }); },
   quitaMeta(v) {
     const m = S.metas.find(x => x.id === v); if (!m || !confirm(`¿Borrar la meta ${m.n}?${m.ap && !m.hecha ? `\n\nLos ${pesos(m.ap)} que le abonaste vuelven a tu ahorro sin asignar.` : ''}`)) return;
-    S.metas = S.metas.filter(x => x !== m); listo();
+    S.metas = S.metas.filter(x => x !== m); recalcular(true); listo();
   },
   metaUsada(v) {
     const m = S.metas.find(x => x.id === v); if (!m) return;
-    if (!confirm(`🎉 ¿Ya usaste la plata de ${m.n}?\n\nSaco ${pesos(m.ap)} de tu ahorro${m.ya ? ` (lo que tenías por fuera, ${pesos(m.ya)}, no lo toco)` : ''}.`)) return;
-    if (m.ap) S.pagos.push({ id: uid(), n: `Meta: ${m.n}`, m: m.ap, c: 'ahorro', f: hoyF() });
-    m.hecha = hoyF(); m.ap = 0; listo(); toast(`🏆 ¡Meta cumplida: ${m.n}!`);
+    if (!confirm(`🎉 ¿Ya usaste la plata de ${m.n}?\n\nSaco ${pesos(sepMeta(m) + m.ap)} de lo que tenías separado${m.ya ? ` (lo que tenías por fuera, ${pesos(m.ya)}, no lo toco)` : ''}.`)) return;
+    const sep = sepMeta(m);
+    if (sep) S.pagos.push({ id: uid(), n: `Meta: ${m.n}`, m: sep, c: 'metas', f: hoyF() });
+    if (m.ap) S.pagos.push({ id: uid(), n: `Meta: ${m.n} (del ahorro)`, m: m.ap, c: 'ahorro', f: hoyF() });
+    m.hecha = hoyF(); m.ap = 0; recalcular(true); listo(); toast(`🏆 ¡Meta cumplida: ${m.n}!`);
   },
   rmp(v) { R.mp = R.mp === v ? '' : v; guardarPref('mp', R.mp); marcarTiles('rmp', R.mp); },
   rfr(v) { R.fr = v; pintar(); },
@@ -450,6 +452,8 @@ function marcarTiles(a, v, adivina = false) {
 window.addEventListener('hashchange', leerEnlace);
 if (!S.mes) abrirGuia();
 if (aplicarRecurrentes()) guardar();
+// Si ya tenías quincena registrada, le meto lo de las metas con fecha
+if (S.q[actual()] && !S.q[actual()].plan.metas && Object.keys(metasDe(actual())).length) { recalcular(true); guardar(); }
 // La meta que tenías antes pasa a la lista de metas con lo que ya llevabas ahorrado
 if (S.metas.some(m => m.mig)) { S.metas.forEach(m => { if (m.mig) { m.ap = Math.min(Math.max(0, Math.floor(ahorrado())), m.total); m.e = m.e || emo(m.n, '🎯'); delete m.mig; } }); guardar(); }
 pintar();

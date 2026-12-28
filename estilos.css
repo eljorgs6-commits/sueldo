@@ -309,3 +309,4 @@ html.bloqueado main,html.bloqueado nav,html.bloqueado #fab,html.bloqueado #hoja,
 .teclado button{width:78px;height:78px;min-height:78px;border-radius:50%;background:#ffffff26;color:#fff;font-size:30px;font-weight:400;padding:0;border:0}
 .teclado .txt{background:none;font-size:15px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.meta .auto{font-size:14px;color:var(--bt);background:var(--b);border-radius:12px;padding:8px 10px}

@@ -13,7 +13,7 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'O
 const CATS = {
   comida: ['Comida', '#6B46B5', '🍽️'], pasajes: ['Pasajes', '#2B6CB0', '🚌'], ocio: ['Ocio', '#E07B1A', '🎉'],
   ropa: ['Ropa', '#C73E3A', '👕'], otros: ['Otros', '#8A6A2F', '📦'], imprevistos: ['Imprevistos', '#B0357A', '🚨'],
-  recibos: ['Recibos', '#E07B1A', '🧾'], creditos: ['Créditos', '#C73E3A', '💳'], ahorro: ['Sacado del ahorro', '#2F8F55', '🐷']
+  recibos: ['Recibos', '#E07B1A', '🧾'], creditos: ['Créditos', '#C73E3A', '💳'], ahorro: ['Sacado del ahorro', '#2F8F55', '🐷'], metas: ['Metas cumplidas', '#D9A21B', '🎯']
 };
 // De qué parte de tu plata sale cada categoría
 const PARTE_CAT = { comida: 'comida', pasajes: 'pasajes', ocio: 'gustos', ropa: 'gustos', otros: 'gustos', imprevistos: 'imprev' };
@@ -71,7 +71,8 @@ function limpiar(d) {
     faltan: N(c.faltan), total: N(c.total), tasa: N(c.tasa), pag: { ...c.pag } }));
   for (const [k, x] of Object.entries(d.q)) if (QUIN.test(k)) {
     // El plan puede tener números negativos cuando mueves plata, por eso no se usa N()
-    const y = r.q[k] = { s: N(x.s), ok: !!x.ok, plan: Object.fromEntries(['rec', 'cred', 'ahorro', 'imprev', 'dia'].map(p => [p, Number(x.plan?.[p]) || 0])) };
+    const y = r.q[k] = { s: N(x.s), ok: !!x.ok, plan: Object.fromEntries(['rec', 'cred', 'meta', 'pide', 'ahorro', 'imprev', 'dia'].map(p => [p, Number(x.plan?.[p]) || 0])) };
+    if (x.plan?.metas) y.plan.metas = Object.fromEntries(Object.entries(x.plan.metas).map(([i, v]) => [T(i), N(v)]));
     if (x.sep) y.sep = Object.fromEntries(Object.entries(x.sep).map(([i, v]) => [T(i), !!v]));
     if (x.mov) y.mov = { comida: Number(x.mov.comida) || 0, pasajes: Number(x.mov.pasajes) || 0 };
     if (x.mas) y.mas = { ahorro: N(x.mas.ahorro), gustos: N(x.mas.gustos) };
@@ -127,9 +128,12 @@ const cuota = (c, k) => !activa(c) ? 0 : !c.q ? c.m / 2 : Number(k.slice(-1)) ==
 function planear(s, k = actual()) {
   const rec = Math.round(suma(S.cuentas.filter(c => c.t === 'r'), c => cuota(c, k)));
   const cred = Math.round(suma(creditos(), c => cuota(c, k)));
-  const libre = s - rec - cred, sobra = Math.max(0, libre - (S.comida + S.pasajes) / 2);
-  const ahorro = Math.floor(sobra * MODOS[S.modo][2] / 100), imprev = Math.floor(sobra * MODOS[S.modo][3] / 100);
-  return { rec, cred, ahorro, imprev, dia: Math.max(0, libre - ahorro - imprev) };
+  const libre = s - rec - cred, base = Math.max(0, libre - (S.comida + S.pasajes) / 2);
+  // Las metas con fecha se apartan solas, antes de repartir lo que sobra. Si no alcanza, se reparte lo que haya.
+  const pideL = typeof metasDe === 'function' ? metasDe(k) : {}, pide = suma(Object.values(pideL), v => v), f = pide > base ? base / pide : 1;
+  const metas = Object.fromEntries(Object.entries(pideL).map(([id, v]) => [id, Math.floor(v * f)]).filter(e => e[1] > 0)), meta = suma(Object.values(metas), v => v);
+  const sobra = base - meta, ahorro = Math.floor(sobra * MODOS[S.modo][2] / 100), imprev = Math.floor(sobra * MODOS[S.modo][3] / 100);
+  return { rec, cred, meta, pide, metas, ahorro, imprev, dia: Math.max(0, libre - meta - ahorro - imprev) };
 }
 const quincena = k => S.q[k] || { s: 0, ok: false, plan: planear(S.mes / 2, k) };
 const ingresosDe = k => S.ing.filter(i => i.k === k);
@@ -138,9 +142,10 @@ function extras(x, k) {
   if (x.mas) { x.plan.ahorro += x.mas.ahorro; x.plan.dia += x.mas.gustos; }
   ingresosDe(k).forEach(i => { x.plan.ahorro += i.r.ahorro; x.plan.imprev += i.r.imprev; x.plan.dia += i.r.gustos; });
 }
-function recalcular() {
+// conservar = true cuando solo cambian las metas: no deshace la plata que hayas movido
+function recalcular(conservar = false) {
   const k = actual();
-  [k, mover(k, 1)].forEach(j => { const x = S.q[j]; if (!x) return; x.plan = planear(x.s, j); delete x.mov; extras(x, j); });
+  [k, mover(k, 1)].forEach(j => { const x = S.q[j]; if (!x) return; x.plan = planear(x.s, j); if (!conservar) delete x.mov; extras(x, j); });
 }
 const gasto = (k, cats) => suma(S.pagos.filter(p => cats.includes(p.c) && quin(p.f) === k), p => p.m);
 
@@ -155,13 +160,13 @@ function tengo() {
   const k = actual(), ks = Object.keys(S.q).filter(j => j <= k), qs = ks.map(j => S.q[j]);
   if (!qs.length) {
     const p = planear(S.mes / 2, k), total = S.mes / 2;
-    return { hay: false, total, dia: p.dia, antes: 0, ahorro: p.ahorro, imprev: p.imprev, cred: p.cred, rec: total - p.dia - p.ahorro - p.imprev - p.cred };
+    return { hay: false, total, dia: p.dia, antes: 0, ahorro: p.ahorro, imprev: p.imprev, cred: p.cred, meta: p.meta, rec: total - p.dia - p.ahorro - p.imprev - p.cred - p.meta };
   }
   const entra = c => suma(qs, x => x.plan[c]), sale = l => suma(S.pagos.filter(p => l.includes(p.c)), p => p.m);
   const total = suma(qs, x => x.s) + suma(S.ing.filter(i => ks.includes(i.k)), i => i.m) - suma(S.pagos, p => p.m), todo = entra('dia') - sale(DIA);
   const dia = S.q[k] ? resumen().disp : 0, ahorro = entra('ahorro') - sale(['ahorro']);
-  const imprev = entra('imprev') - sale(IMPREV), cred = entra('cred') - sale(['creditos']);
-  return { hay: true, total, dia, antes: todo - dia, ahorro, imprev, cred, rec: total - todo - ahorro - imprev - cred };
+  const imprev = entra('imprev') - sale(IMPREV), cred = entra('cred') - sale(['creditos']), meta = entra('meta') - sale(['metas']);
+  return { hay: true, total, dia, antes: todo - dia, ahorro, imprev, cred, meta, rec: total - todo - ahorro - imprev - cred - meta };
 }
 function vence(c) {
   const h = hoyF();
@@ -193,12 +198,28 @@ function simular(c, extra) {
 
 // ===== Metas =====
 const metasActivas = () => S.metas.filter(m => !m.hecha);
-const tieneMeta = m => m.ya + m.ap;
+// Lo separado automáticamente para una meta en las quincenas (solo cuenta lo que marcaste como separado)
+const sepMeta = (m, antesDe) => suma(Object.entries(S.q).filter(([k, x]) => (!antesDe || k < antesDe) && x.plan.metas?.[m.id] && separado(x)['meta_' + m.id]), ([, x]) => x.plan.metas[m.id]);
+// Lo que llevas: lo que tenías por fuera + lo abonado de tu ahorro + lo separado cada quincena
+const tieneMeta = m => m.ya + m.ap + sepMeta(m);
+// Cuánto le toca a cada meta con fecha en la quincena k, para llegar a tiempo
+function metasDe(k) {
+  const r = {}, x = S.q[k];
+  S.metas.forEach(m => {
+    // Lo que ya marcaste como separado en esta quincena no se vuelve a calcular (aunque la meta ya esté cumplida)
+    if (x?.plan?.metas?.[m.id] && separado(x)['meta_' + m.id]) { r[m.id] = x.plan.metas[m.id]; return; }
+    if (m.hecha || !m.f || quin(m.f) < k) return;
+    const falta = m.total - m.ya - m.ap - sepMeta(m, k);
+    if (falta > 0) r[m.id] = Math.ceil(falta / quincenasEntre(k, m.f));
+  });
+  return r;
+}
 // Ahorro que todavía no le has asignado a ninguna meta
 const libreMetas = () => Math.max(0, Math.floor(ahorrado() - suma(metasActivas(), m => m.ap)));
 // Cuántas quincenas quedan hasta la fecha de la meta (contando la actual)
-function quincenasHasta(f) { let k = actual(), n = 1; const fin = quin(f); while (k < fin && n < 200) { k = mover(k, 1); n++; } return n; }
-const cuotaMeta = m => !m.f || tieneMeta(m) >= m.total ? 0 : Math.ceil((m.total - tieneMeta(m)) / quincenasHasta(m.f));
+function quincenasEntre(k, f) { let n = 1; const fin = quin(f); while (k < fin && n < 200) { k = mover(k, 1); n++; } return n; }
+// Lo que se aparta para la meta esta quincena (lo guardado en el plan, o lo que tocaría)
+const cuotaMeta = m => { const k = actual(), p = S.q[k]?.plan; return p?.metas ? p.metas[m.id] || 0 : metasDe(k)[m.id] || 0; };
 function plazo(m) {
   if (!m.f) return ['🌱', 'Sin fecha'];
   const d = Math.round((new Date(m.f + 'T12:00') - new Date(hoyF() + 'T12:00')) / 864e5);
@@ -276,8 +297,7 @@ function consejos() {
   const fugas = S.cats.filter(c => c.k).map(c => [c, gasto(r.k, [c.id])]).filter(x => x[1]);
   if (fugas.length) add(suma(fugas, x => x[1]) > r.x.plan.dia * .25 ? 'ojo' : 'info', '🕳️ Lo que dijiste que se te va', fugas.map(([c, v]) => `${c.e} ${c.n}: ${pesos(v)}`).join(' · ') + ' esta quincena.');
   if (S.perfil.foco === 'meta' && !metasActivas().length) add('info', 'Crea tu primera meta', 'Dijiste que quieres ahorrar para algo específico. En Hoy → 🎯 Tus metas te digo cuánto apartar cada quincena.');
-  const pideMetas = suma(metasActivas(), cuotaMeta), aparta = r.x.plan.ahorro;
-  if (pideMetas && aparta && pideMetas > aparta) add('ojo', 'Tus metas piden más de lo que apartas', `Para llegar a tiempo necesitas ${pesos(pideMetas)} por quincena y tu plan aparta ${pesos(aparta)}. Sube el modo de ahorro, mueve una fecha o abona plata extra.`);
+  if (r.x.plan.pide > r.x.plan.meta + 1000) add('ojo', 'No alcanza para todas tus metas', `Esta quincena tus metas pedían ${pesos(r.x.plan.pide)} y después de tus gastos fijos solo alcanzan ${pesos(r.x.plan.meta)}. Mueve una fecha o baja el valor de alguna meta.`);
   const pronto = metasActivas().filter(m => m.f && tieneMeta(m) < m.total && plazo(m)[1] === 'Corto plazo').sort((a, b) => a.f < b.f ? -1 : 1)[0];
   if (pronto) add('info', `⚡ ${pronto.n}: faltan ${pesos(pronto.total - tieneMeta(pronto))}`, `Aparta ${pesos(cuotaMeta(pronto))} por quincena para tenerla el ${pronto.f.split('-').reverse().join('/')}.`);
   if (S.perfil.registro === 'auto' && typeof leerPref === 'function' && !leerPref('auto-pago', '') && !leerPref('auto-tarjeta', '')) add('info', 'Arma tus atajos para anotar solo', 'Ve a Ajustes → ⚡ Automatizaciones y sigue los pasos.');
