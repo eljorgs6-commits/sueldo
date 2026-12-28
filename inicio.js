@@ -31,13 +31,16 @@ function pintar() {
   if (!W && vista !== 'ajustes') t = tapar(t);
   $('app').innerHTML = (PRUEBA ? vPrueba() : '') + t;
   abiertas.forEach(id => { const d = $(id); if (d) d.open = true; });
+  iconizar($('app'));
 
   // Encabezado y menú
   document.body.classList.toggle('en-prueba', PRUEBA);
   $('ojo').textContent = oculto() ? '🙈' : '👁️';
+  iconizar($('cabeza'));
   $('tit').textContent = W ? '' : NOMBRE_VISTA[vista] || '';
   $('nav').innerHTML = W ? '' : Object.entries(VISTAS).filter(([, v]) => v[0]).map(([k, v]) => `<button data-a="ver" data-v="${k}" aria-pressed="${k === vista}">${v[0]}</button>`).join('');
   $('nav').hidden = !!W;
+  iconizar($('nav'));
 
   // Hoja que sube desde abajo (anotar, editar o pegar respaldo)
   const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : vRestaurarHoja();
@@ -46,6 +49,7 @@ function pintar() {
   $('hoja').innerHTML = hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="Anotar"><div class="asa" aria-hidden="true"></div>${h}</div>` : '';
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
+  iconizar($('hoja'));
 
   // Botón ＋ (no sale en las preguntas, en la hoja ni en Ajustes)
   $('fab').hidden = !!W || !!hoja || ['nueva', 'auto', 'ajustes'].includes(vista) || !S.mes;
@@ -69,6 +73,11 @@ if (S.metas.some(m => m.mig)) {
 if (leerPref('pin', '')) { pinModo = 'abrir'; pintarCandado(); }
 pintar();
 leerEnlace();
+// Pantalla de carga: se queda mínimo 0,7 segundos desde que abriste la app y se desvanece
+(() => {
+  const c = $('carga'); if (!c) return;
+  setTimeout(() => { c.classList.add('fuera'); setTimeout(() => c.remove(), 450); }, Math.max(0, 700 - performance.now()));
+})();
 // Pide "guardado permanente" para que el navegador no borre tus datos por su cuenta.
 // Se pide al abrir y otra vez con tu primer toque (algunos navegadores solo lo dan así).
 let permanente = false;

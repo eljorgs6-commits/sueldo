@@ -138,7 +138,7 @@ function puedo() {
     tono = 'mal';
     x = `🔴 Mejor espera. En ${icono} ${nombre} tienes ${pesos(libre)} y te faltan ${pesos(falta)}.${q ? ` Si los sacas del ahorro, te atrasas ${q} ${q === 1 ? 'quincena' : 'quincenas'}.` : ''}`;
   }
-  $('resp').innerHTML = `<div class="${tono}" style="border-radius:12px;padding:12px">${S.q[k] ? '' : 'Según tu plan, cuando te paguen: '}${x}</div>`;
+  $('resp').innerHTML = `<div class="${tono}" style="border-radius:12px;padding:12px">${S.q[k] ? '' : 'Según tu plan, cuando te paguen: '}${x}</div>`; iconizar($('resp'));
 }
 
 // Pasa plata de una parte a otra en la quincena actual
@@ -329,7 +329,7 @@ Object.assign(ACC, {
   rfuente(v) { R.fuente = v; marcarTiles('rfuente', v); },
   nuevaCat(v) { hoja = null; NC = { tipo: v, n: '', e: v === 'gasto' ? '🏷️' : '💰', col: '#7b55c9', p: 'gustos', de: vista }; vista = 'nueva'; pintar(); scrollTo(0, 0); },
   volverReg() { vista = NC?.de || 'hoy'; NC = null; pintar(); scrollTo(0, 0); },
-  ncico(v) { NC.e = v; marcarTiles('ncico', v); $('ncver').querySelector('.ico').textContent = v; },
+  ncico(v) { NC.e = v; marcarTiles('ncico', v); const c = $('ncver').querySelector('.ico'); c.textContent = v; iconizar(c); },
   nccol(v) { NC.col = v; marcarTiles('nccol', v); $('ncver').style.setProperty('--cc', v); },
   ncparte(v) { NC.p = v; marcarTiles('ncparte', v); },
   nctab(v) {
@@ -435,7 +435,7 @@ document.addEventListener('input', e => {
   if (t.id === 'ncn') {
     NC.n = t.value; $('ncnom').textContent = t.value || 'Tu categoría';
     const sug = sugerir(t.value), caja = $('ncsug');
-    caja.hidden = !sug.length; caja.querySelector('div').innerHTML = sug.map(x => `<button data-a="ncico" data-v="${x}">${x}</button>`).join('');
+    caja.hidden = !sug.length; caja.querySelector('div').innerHTML = sug.map(x => `<button data-a="ncico" data-v="${x}">${x}</button>`).join(''); iconizar(caja);
   }
   if (t.id === 'ncb') {
     const q = simple(t.value); marcarTiles('nctab', 'Todos');

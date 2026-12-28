@@ -13,7 +13,8 @@ const EMOJIS = [
 ];
 const emo = (n, otro = '💸') => (EMOJIS.find(e => e[0].test(simple(n))) || [0, otro])[1];
 // Cuadrito redondeado con el emoji, como en las apps de bancos
-const ico = (e, tono = '') => `<span class="ico ${tono}" aria-hidden="true">${e}</span>`;
+// Cuadrito de color con el ícono (el emoji se cambia por ícono al dibujar)
+const ico = (e, tono = '', col = '') => `<span class="ico ${tono}" style="--cc:${col || colorDe(e)}" aria-hidden="true">${e}</span>`;
 const ecat = c => CATS[c]?.[2] || emo(CATS[c]?.[0] || '', '💸');
 const fecha2 = f => { const d = enFechaV(f); return `${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()}`; };
 const enFechaV = f => new Date(f + 'T12:00');
@@ -344,7 +345,7 @@ function vCreditos() {
 
 // Un gasto en lista: tocarlo lo abre para editar; deslizarlo a la izquierda muestra ✏️ y 🗑️
 const filaPago = x => `<div class="desliza"><div class="acciones"><button data-a="editarPago" data-v="${html(x.id)}" aria-label="Editar">✏️</button><button class="rojo" data-a="quitaPago" data-v="${html(x.id)}" aria-label="Borrar">🗑️</button></div>
-  <div class="frente f" data-a="editarPago" data-v="${html(x.id)}">${ico(ecat(x.c), '')}<span style="flex:1;min-width:0"><b>${html(x.n)}</b><br><span class="m">${CATS[x.c][0]} · ${x.f.split('-').reverse().join('/')}${x.mp ? ` · ${METODOS[x.mp][1]}` : ''}</span></span><b class="monto">${pesos(x.m)}</b></div></div>`;
+  <div class="frente f" data-a="editarPago" data-v="${html(x.id)}">${ico(ecat(x.c), '', S.cats.find(c => c.id === x.c)?.col)}<span style="flex:1;min-width:0"><b>${html(x.n)}</b><br><span class="m">${CATS[x.c][0]} · ${x.f.split('-').reverse().join('/')}${x.mp ? ` · ${METODOS[x.mp][1]}` : ''}</span></span><b class="monto">${pesos(x.m)}</b></div></div>`;
 const barras = (l, alto, claro) => { const max = Math.max(1, ...l.map(x => x[1])); return `<div class="col">${l.map(([t, v]) => `<span>${v ? Math.round(v / 1000) + 'k' : ''}<i style="height:${Math.max(4, v / max * alto)}px;background:${v === max ? '#F7A03C' : claro ? '#B79BE8' : '#6B46B5'}"></i>${t}</span>`).join('')}</div>`; };
 function vMetodos(k) {
   const l = S.pagos.filter(p => p.mp && quin(p.f) === k), tot = suma(l, p => p.m);

@@ -102,7 +102,7 @@ S = S || vacio();
 cargarCats();
 let reloj;
 function toast(t) {
-  $('toast').textContent = t; clearTimeout(reloj);
+  $('toast').textContent = t; iconizar($('toast')); clearTimeout(reloj);
   reloj = setTimeout(() => $('toast').textContent = '', 5000);
 }
 // Modo prueba: mientras está activo, nada se guarda y la fecha de "hoy" se puede cambiar

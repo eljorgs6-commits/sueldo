@@ -12,6 +12,7 @@ JavaScript puro, sin servidor ni librerías. Los datos se guardan solo en el nav
 | `index.html` | Estructura de la página. La versión va en `?v=` y se sube en cada cambio. |
 | `estilos.css` | Colores (modo claro y oscuro) y todo el diseño. |
 | `datos.js` | Los datos y los cálculos: quincenas, plan, metas, categorías, lectura de montos, consejos. Aquí nace `ACC` (acciones de botones). |
+| `iconos.js` | Íconos (Tabler Icons, licencia MIT). En el código se escriben emojis y al dibujar la pantalla se cambian por estos íconos. |
 | `vistas.js` | Pantallas: preguntas iniciales, Hoy (separar, anotar, metas), Créditos, Consejos, Automatizaciones. |
 | `calendario.js` | Calendario, festivos de Colombia y la pestaña Todo. |
 | `ajustes.js` | Ajustes (estilo iPhone), tema, ocultar montos, plan, respaldo y modo prueba. |

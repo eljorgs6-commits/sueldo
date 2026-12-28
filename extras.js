@@ -10,8 +10,7 @@ function confeti(emojis = ['🎉', '✨', '💜', '🧡', '💰']) {
   caja.className = 'confeti'; caja.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < 40; i++) {
     const s = document.createElement('span');
-    if (i % 3 === 0) s.textContent = emojis[i % emojis.length];
-    else { s.className = 'papel'; s.style.background = ['#F7A03C', '#7B55C9', '#2F8F55', '#E0683A', '#B79BE8'][i % 5]; }
+    s.className = 'papel' + (i % 4 === 0 ? ' redondo' : ''); s.style.background = ['#F7A03C', '#7B55C9', '#2F8F55', '#E0683A', '#B79BE8', '#FFFFFF'][i % 6];
     s.style.setProperty('--x', Math.random() * 100 + 'vw');
     s.style.setProperty('--d', 1.8 + Math.random() * 1.4 + 's');
     s.style.setProperty('--r', Math.random() * 900 - 450 + 'deg');
@@ -197,7 +196,7 @@ document.addEventListener('input', e => {
   busqueda = e.target.value;
   let t = pintarColor(resultadosBusqueda());
   if (oculto()) t = t.replace(/\$\d[\d.]*/g, () => '$•••');
-  $('busres').innerHTML = t;
+  $('busres').innerHTML = t; iconizar($('busres'));
 });
 
 // ---------- 🔒 PIN ----------
