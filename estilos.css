@@ -421,3 +421,18 @@ nav [aria-pressed=true] svg.i{color:var(--c1)}
 .vista .ico{background:none!important;border:0;font-size:56px;width:auto;height:auto}
 .racha-hoy span{font-size:14px}
 .ico.ios svg.i{color:#fff!important}
+
+/* ===== Barra que se arma al separar ===== */
+.stack.sep{height:30px;gap:3px;padding:3px}
+.seg-s{border:0;padding:0;min-height:0;height:100%;border-radius:6px;cursor:pointer;transition:filter .3s,transform .15s;min-width:6px}
+.seg-s:active{transform:scaleY(.85)}
+.gris{filter:grayscale(1) brightness(.55)}
+.ley-s{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ley-s::-webkit-scrollbar{display:none}
+.chip-s{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border-radius:99px;background:#ffffff1a;border:1px solid #ffffff26;color:#fff;font-size:12.5px;font-weight:500;transition:filter .3s}
+.chip-s i{width:9px;height:9px;border-radius:50%}
+.chip-s.gris{filter:none;opacity:.6}
+.chip-s.gris i{filter:grayscale(1)}
+.info-s{margin-top:10px;font-size:14px;background:#ffffff14;border-radius:12px;padding:10px 12px;color:#fff}
+.enlace-h{background:none;border:0;padding:0;min-height:0;color:#fff;font-weight:600;text-decoration:underline;font-size:13px}
+.h .enlace-h{background:none;border:0;padding:0;min-height:0}

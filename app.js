@@ -88,11 +88,13 @@ function atender() {
   const h = pendiente; if (!h || !S.mes) return;
   pendiente = null;
   if (h[1] === 'pago') return registrar(h[2]);
+  if (h[1] === 'ingreso') { vista = 'hoy'; R = { ...R, tipo: 'ingreso', n: h[2], m: '' }; pintar(); return ingreso(); }
+  if (h[1] === 'puedo') { vista = 'hoy'; R = { ...R, tipo: 'gasto', n: h[2], m: '', cat: null }; pintar(); $('registro')?.scrollIntoView({ block: 'center' }); return puedo(); }
   const d = new Date(hoyF() + 'T12:00'); d.setDate(d.getDate() + 4);
   recibir(quin(fecha(d)), leerMonto(conMillones(h[2])));
 }
 function leerEnlace() {
-  const h = location.hash.match(/^#(pago|sueldo|tarjeta)=([\s\S]+)$/); if (!h) return;
+  const h = location.hash.match(/^#(pago|sueldo|tarjeta|ingreso|puedo)=([\s\S]+)$/); if (!h) return;
   try { h[2] = decodeURIComponent(h[2]); } catch {}
   if (!PRUEBA) guardarPref('auto-' + h[1], hoyF());
   if (h[1] === 'tarjeta') h[1] = 'pago';
@@ -316,6 +318,26 @@ Object.assign(ACC, {
     if (sep) S.pagos.push({ id: uid(), n: `Meta: ${m.n}`, m: sep, c: 'metas', f: hoyF() });
     if (m.ap) S.pagos.push({ id: uid(), n: `Meta: ${m.n} (del ahorro)`, m: m.ap, c: 'ahorro', f: hoyF() });
     m.hecha = hoyF(); m.ap = 0; recalcular(true); listo(); toast(`🏆 ¡Meta cumplida: ${m.n}!`);
+  },
+  tocaSep(v) {
+    const k = actual(), x = S.q[k], f = listaSeparar(quincena(k), k).find(f => f[0] === v); if (!f) return;
+    const e = f[4] || emo(f[1]);
+    if (x && !separado(x)[v]) {
+      const ultima = listaSeparar(x, k).filter(g => !separado(x)[g[0]]).length === 1;
+      sepInfo = ultima ? '🎉 ¡Separaste toda tu quincena! Así sí rinde.' : `✅ ${e} ${f[1]}: ${pesos(f[2])} separado`; marcarSep(v, true);
+      setTimeout(() => { sepInfo = ''; }, 0);
+      return toast(`✅ ${f[1]} separado`);
+    }
+    sepInfo = `${e} ${f[1]}: ${pesos(f[2])}${x ? ' · ya separado (para desmarcar usa ✏️ en la lista)' : ''}`; pintar(); sepInfo = '';
+  },
+  corregirSueldo() {
+    const k = actual(), x = S.q[k]; if (!x) return;
+    const v = prompt(`¿Cuánto te llegó de verdad esta quincena?\n\nAhora dice ${pesos(x.s)}.`, miles(x.s));
+    if (v === null) return;
+    const s = num(v); if (!s) return toast('Escribe cuánto te llegó');
+    if (s === x.s) return;
+    // Cambia el sueldo sin borrar lo que ya separaste ni la plata que moviste
+    x.s = s; recalcular(true); listo(); toast(`💵 Sueldo corregido: ${pesos(s)}. Revisa lo que falta separar`);
   },
   rmp(v) { R.mp = R.mp === v ? '' : v; guardarPref('mp', R.mp); marcarTiles('rmp', R.mp); },
   rfr(v) { R.fr = v; pintar(); },

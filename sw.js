@@ -1,7 +1,7 @@
 // ===== Rinde sin internet =====
 // Guarda una copia de los archivos de la app en el celular.
 // Siempre intenta traer la versión nueva primero; si no hay internet, usa la copia guardada.
-const CACHE = 'rinde-12.2';
+const CACHE = 'rinde-12.3';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'datos.js', 'iconos.js', 'vistas.js', 'calendario.js', 'ajustes.js', 'app.js', 'extras.js', 'historias.js', 'inicio.js', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', e => {

@@ -63,7 +63,7 @@ function vAjustes() {
       ${PRUEBA ? '<button class="p" data-aj="salirPrueba">Salir del modo prueba</button>' : '<button class="p" data-aj="probar">🧪 Entrar al modo prueba</button>'}`),
     fila('borrar', '#607d8b', '🗑️', 'Empezar de cero', '', `<p class="m">Borra tu plan, tus pagos y tus créditos de este celular. No se puede deshacer.</p><button class="mal" data-aj="borrar">Borrar todos mis datos</button>`)
   ])}
-  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.2 · No se conecta a tu banco y nunca te pide claves.</p>`;
+  <p class="k m" style="text-align:center;background:none;border:0;box-shadow:none">Rinde 12.3 · No se conecta a tu banco y nunca te pide claves.</p>`;
 }
 
 function guardarPlan() {

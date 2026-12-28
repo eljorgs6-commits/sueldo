@@ -248,12 +248,24 @@ function filasTengo(t) {
     ['Imprevistos', 'Para urgencias', t.imprev, '#B0357A']
   ].filter(f => Math.round(f[2]) || f[4]);
 }
-function vTengo(t, filas) {
+function vTengo(t, filas, conSeparar = false) {
   const hoy = enFechaV(hoyF()), base = Math.max(1, suma(filas, f => Math.max(0, f[2])));
   return `<div class="h"><span class="m">${t.hay ? `📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} tienes` : '⏳ Cuando te paguen tendrás'}</span>
     <div class="num">${pesos(t.total)}</div>
-    <p class="m">${t.hay ? 'Según el sueldo y los pagos que has registrado' : 'La mitad de lo que ganas al mes'}</p>
-    <div class="stack">${filas.map(f => `<i style="width:${Math.max(0, f[2]) / base * 100}%;background:${f[3]}"></i>`).join('')}</div></div>`;
+    <p class="m">${t.hay ? `Según el sueldo y los pagos que has registrado${conSeparar ? ' · <button class="enlace-h" data-a="corregirSueldo">✏️ Corregir sueldo</button>' : ''}` : 'La mitad de lo que ganas al mes'}</p>
+    ${conSeparar ? vBarraSeparar() : `<div class="stack">${filas.map(f => `<i style="width:${Math.max(0, f[2]) / base * 100}%;background:${f[3]}"></i>`).join('')}</div>`}</div>`;
+}
+// Barra que se arma al separar: cada parte se pinta cuando la pasas a su bolsillo. Tocar una parte gris la marca.
+let sepInfo = '';
+const COLOR_SEP = { comida: '#7b55c9', pasajes: '#2b6cb0', gustos: '#e07b1a', ahorro: '#2f8f55', imprev: '#b0357a' };
+const colorSep = (id, k) => COLOR_SEP[id] || (id.startsWith('meta_') ? '#d9a21b' : cuentaDe(id)?.t === 'c' ? '#c73e3a' : '#c98a2e');
+function vBarraSeparar() {
+  const k = actual(), x = quincena(k), hay = !!S.q[k], l = listaSeparar(x, k), sep = separado(x), tot = Math.max(1, suma(l, f => f[2]));
+  const hecho = suma(l.filter(f => sep[f[0]]), f => f[2]), todo = hay && l.every(f => sep[f[0]]);
+  const info = sepInfo || (!hay ? 'Así se va a repartir tu quincena. Toca una parte para ver cuánto es.' : todo ? '🎉 Separaste toda tu quincena. Toca una parte para ver cuánto es.' : `Separado ${pesos(hecho)} de ${pesos(tot)}. Toca cada parte cuando la pases a su bolsillo.`);
+  return `<div class="stack sep">${l.map(([id, n, m]) => `<button class="seg-s ${hay && !sep[id] ? 'gris' : ''}" data-a="tocaSep" data-v="${html(id)}" style="width:${m / tot * 100}%;background:${colorSep(id, k)}" aria-label="${html(n)}: ${pesos(m)}${sep[id] ? ', separado' : ''}"></button>`).join('')}</div>
+    <div class="ley-s">${l.map(([id, n, m, , e]) => `<button class="chip-s ${hay && !sep[id] ? 'gris' : ''}" data-a="tocaSep" data-v="${html(id)}"><i style="background:${colorSep(id, k)}"></i>${e || emo(n)} ${html(n)}</button>`).join('')}</div>
+    <div class="info-s" aria-live="polite">${info}</div>`;
 }
 function vSaldos(filas) {
   return `<div class="k"><h2>👛 Lo que te queda de cada cosa</h2>${filas.map(f => `<div class="it"><div class="f">${ico(emo(f[0]))}<span style="flex:1"><b>${f[0]}</b><br><span class="m">${html(f[1])}</span></span>
@@ -268,7 +280,7 @@ function vHoy() {
     ${hay ? '' : `<label class="m" for="previo">¿Cuánto llevas gastado ya de esa plata? (sin arriendo, recibos ni créditos)</label>${dinero('previo', 0)}`}
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${hay ? mover(r.k, 1) : r.k}">Registrar sueldo</button></div>`;
   const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
-  return `${vTengo(t, filas)}
+  return `${vTengo(t, filas, true)}
   ${extraHoy()}
   ${vCubrir()}
   ${sinPerfil}
@@ -365,6 +377,10 @@ function vAuto() {
   return `<div class="h"><div class="f"><button class="redondo" data-a="ver" data-v="ajustes" aria-label="Volver">‹</button><b style="font-size:22px;flex:1">⚡ Automatizaciones</b></div><p class="m" style="margin-top:8px">Atajos del iPhone para que anotar te tome segundos. Se arman una sola vez en la app <b>Atajos</b>.</p></div>
   ${tarjeta('✍️', 'Anotar un gasto (y con Siri)', 'Abres el atajo, escribes o dices "almuerzo 15 mil" y queda anotado. Si lo llamas "Gasto", puedes decir: Oye Siri, Gasto.', 'auto-pago',
     ['Abre la app <b>Atajos</b> y toca <b>＋</b> para crear uno nuevo. Ponle de nombre <b>Gasto</b>.', 'Agrega la acción <b>Solicitar entrada</b>. En la pregunta escribe: ¿Qué pagaste?', 'Agrega <b>Codificar URL</b> y deja que use la <i>Entrada solicitada</i>.', 'Agrega <b>Texto</b>: pega el enlace copiado y, al final, pon la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b> (usa el Texto anterior). ¡Listo!'], url + '#pago=')}
+  ${tarjeta('🤔', 'Oye Siri, ¿puedo?', 'Le dices "Oye Siri, puedo" y luego "tenis 180 mil". Rinde abre y te responde si te alcanza, sin pasarte.', 'auto-puedo',
+    ['Crea un atajo nuevo y ponle de nombre <b>Puedo</b> (así lo llamas con Siri).', 'Agrega <b>Solicitar entrada</b> con la pregunta: ¿Qué quieres comprar?', 'Agrega <b>Codificar URL</b> con la entrada.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#puedo=')}
+  ${tarjeta('💰', 'Oye Siri, ingreso', 'Le dices "Oye Siri, ingreso" y luego "venta 80 mil". Queda anotado como otro ingreso de la quincena.', 'auto-ingreso',
+    ['Igual que el de <b>Puedo</b>, pero ponle de nombre <b>Ingreso</b> y pregunta: ¿Qué te entró?', 'En el paso del <b>Texto</b> usa el enlace de este cuadro.'], url + '#ingreso=')}
   ${tarjeta('💵', 'Sueldo automático', 'Cuando tu banco te avisa que llegó la nómina, Rinde registra el sueldo solo.', 'auto-sueldo',
     ['En <b>Atajos</b> ve a <b>Automatización</b> → <b>＋</b> → <b>Notificación</b> (iOS 27).', 'Elige la app de tu banco y que el mensaje contenga <b>nómina</b>. Marca <b>Ejecutar inmediatamente</b>.', 'Agrega <b>Codificar URL</b> con el texto de la notificación.', 'Agrega <b>Texto</b>: pega el enlace copiado y al final la variable <i>Texto codificado</i>.', 'Agrega <b>Abrir URL</b>.'], url + '#sueldo=')}
   ${tarjeta('💳', 'Compras con tarjeta', 'Cuando el banco te avisa una compra con tu tarjeta, Rinde la anota sola.', 'auto-tarjeta',
