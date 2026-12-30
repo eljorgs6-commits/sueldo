@@ -140,7 +140,7 @@ Object.assign(ACC, {
   periodo(v) { periodo = v; perAtras = 0; pintar(); },
   perAtras(v) { perAtras = Number(v); pintar(); },
   verTodos() { verTodos = !verTodos; pintar(); },
-  verResumen(v) { guardarPref('resumen-visto', v); periodo = 'mes'; perAtras = 1; vista = 'datos'; pintar(); scrollTo(0, 0); }
+  verResumen(v) { hoja = null; guardarPref('resumen-visto', v); periodo = 'mes'; perAtras = 1; vista = 'datos'; pintar(); scrollTo(0, 0); }
 });
 
 // Barritas de arriba de las historias: se mueven al deslizar; tocar la derecha pasa a la siguiente

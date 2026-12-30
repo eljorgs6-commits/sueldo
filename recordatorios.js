@@ -120,6 +120,27 @@ function vCalendarioRec() {
 }
 document.addEventListener('change', e => { const k = e.target.dataset?.cal; if (k) guardarPref('cal-' + k, e.target.checked ? 'si' : 'no'); });
 
+// ---------- 🔔 Avisos: en Hoy un solo renglón con el más importante; al tocarlo salen todos ----------
+function listaAvisos(sinPerfil = '', c = consejos()[0]) {
+  const urgente = c && /mal|ojo/.test(c[0]) ? `<div class="k ${c[0]}" id="consejo"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : '';
+  // En orden de importancia
+  return [vCobrosHoy(), urgente, vAvisoRespaldo(), avisoResumenMes(), vAvisoEmpezar(), sinPerfil].filter(Boolean);
+}
+// Título corto de un aviso: lo primero en negrita
+const tituloAviso = h => { const b = (h.match(/<b>([\s\S]*?)<\/b>/) || [, ''])[1].replace(/<[^>]+>/g, '').trim(); return b; };
+function vAvisoUno(sinPerfil, c) {
+  if (W || PRUEBA) return '';
+  const l = listaAvisos(sinPerfil, c); if (!l.length) return '';
+  const t = tituloAviso(l[0]), m = t.match(/^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u);
+  return `<button class="k aviso-uno" id="avisos" data-a="abrirHoja" data-v="avisos"><span class="ae-e">${m ? m[1] : '🔔'}</span><span class="ae-t"><b>${html(m ? m[2] : t)}</b>${l.length > 1 ? `<span class="m"> y ${l.length - 1} ${l.length === 2 ? 'aviso más' : 'avisos más'}</span>` : ''}</span><span class="flecha">›</span></button>`;
+}
+function vAvisosHoja() {
+  const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info" id="perfil-k"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
+  const l = listaAvisos(sinPerfil);
+  return `<div class="g avisos-hoja"><div class="f"><h2 style="flex:1">🔔 Avisos</h2><button class="redondo gris" data-a="cerrarHoja" aria-label="Cerrar">✕</button></div>
+    ${l.join('') || '<p class="m">✨ Todo al día. No tienes avisos.</p>'}</div>`;
+}
+
 // ---------- 🚀 Lista "Para empezar bien" ----------
 function pasosEmpezar() {
   const k = actual(), x = quincena(k), hay = !!S.q[k], sep = separado(x);

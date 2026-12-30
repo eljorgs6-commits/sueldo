@@ -121,21 +121,18 @@ document.addEventListener('click', e => {
 });
 
 // Pestaña Todo
+// ===== Pestaña Metas: metas y apartados, tu control, consejos y logros =====
 function vTodo() {
-  const t = tengo(), filas = filasTengo(t), r = resumen(), ct = control(r.k), c = consejos()[0], l = proximos(35);
+  const r = resumen(), ct = control(r.k), c = consejos()[0], l = proximos(35), act = metasActivas();
   const en = x => !x ? 'Sin fecha' : x.i < 0 ? 'Vencido' : x.i === 0 ? 'Hoy' : x.i === 1 ? 'Mañana' : `En ${x.i} días`;
   const mini = (e, n, v, ir) => `<button class="mini" data-a="ver" data-v="${ir}"><span class="m">${e} ${n}</span><b>${v}</b></button>`;
-  const cats = DIA.map(x => [x, gasto(r.k, [x])]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...cats.map(x => x[1]));
-  const ah = Math.max(0, ahorrado());
-  return `${vTengo(t, filas)}
-  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${carita(ct)} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
-    ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('🧾', 'Próximo pago', en(l.find(x => x.t === 'pago')), 'calendario')}
-    ${mini('🐷', 'Llevas ahorrado', pesos(ah), 'datos')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
+  const junto = suma(act, tieneMeta), meta = suma(act, m => m.total);
+  return `<div class="h" id="metas-h"><span class="m">🎯 Para tus metas y apartados llevas</span><div class="num">${pesos(junto)}</div>
+    <p class="m">${act.length ? `De ${pesos(meta)} en ${act.length} ${act.length === 1 ? 'meta' : 'metas'} · Ahorro total: ${pesos(Math.max(0, ahorrado()))}` : 'Crea tu primera meta o un apartado para un gasto con fecha (SOAT, impuestos, matrícula…)'}</p></div>
+  ${vMetas()}
   <button class="k fila enlace consejos-btn" data-a="ver" data-v="consejos"><span class="ico">💡</span><span class="t"><b>Tus consejos</b><span class="m">${c ? html(c[1]) : 'Tu control y el dato de hoy'}</span></span><span class="flecha">›</span></button>
-  ${vLogros()}
-  ${t.hay ? vSaldos(filas) : ''}
-  <div class="k"><h2>📅 Tus próximos 35 días</h2>${l.map(x => `<div class="f it">${ico(x.e, x.t !== 'pago' ? 'ok' : x.i < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${en(x)}</span></span><b>${x.t !== 'pago' ? '+' : '-'}${pesos(x.m)}</b></div>`).join('') || '<p class="m">No hay nada programado.</p>'}</div>
-  <div class="k"><h2>📊 En qué se va</h2>${cats.map(([x, v]) => `<div class="f"><span>${ecat(x)} ${CATS[x][0]}</span><b>${pesos(v)}</b></div><div class="bar"><i style="width:${v / max * 100}%"></i></div>`).join('') || '<p class="m">Todavía no has gastado esta quincena.</p>'}</div>
-  ${metasActivas().length ? `<div class="k"><h2>🎯 Tus metas</h2>${metasActivas().map(m => `<div class="f"><span>${m.e} ${html(m.n)} <span class="m">· ${plazo(m)[1]}</span></span><b>${Math.min(100, Math.floor(tieneMeta(m) / m.total * 100))}%</b></div><div class="bar"><i style="width:${Math.min(100, tieneMeta(m) / m.total * 100)}%;background:#2F8F55"></i></div>`).join('')}</div>` : ''}`;
+  <div class="minis">${mini('🏅', 'Tu control', ct === null ? 'Sin datos' : `${carita(ct)} ${ct}%`, 'consejos')}${mini('🛍️', 'Gastaste esta quincena', pesos(r.g), 'datos')}
+    ${mini('💵', 'Próximo sueldo', en(l.find(x => x.t === 'sueldo')), 'calendario')}${mini('💳', 'Debes en créditos', pesos(suma(creditos(), saldo)), 'creditos')}</div>
+  ${vLogros()}`;
 }
 

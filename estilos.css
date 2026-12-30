@@ -505,3 +505,11 @@ img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;displa
 /* Plazos: fila que se desliza y "No sé, calcúlalo" */
 .chips .nose{background:var(--n);color:#fff}
 .caja.cuota{margin:6px 0;gap:6px}
+/* v13.1: un solo renglón de avisos y "Hoy puedes gastar" */
+.aviso-uno{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;color:inherit}
+.aviso-uno .ae-e{font-size:22px;line-height:1}
+.aviso-uno .ae-t{flex:1;line-height:1.3}
+.aviso-uno .flecha{font-size:22px;opacity:.5}
+.avisos-hoja .k{box-shadow:none;border:1px solid #8a7aa52e;margin:10px 0}
+#tengo .num.rojo{color:#ffb4ab}
+#tengo .total-h{margin-top:2px}

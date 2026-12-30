@@ -263,7 +263,7 @@ function cerrar(destino) {
 Object.assign(ACC, {
   ver(v) { hoja = null; vista = v; pintar(); scrollTo(0, 0); },
   guia() { abrirGuia(); pintar(); scrollTo(0, 0); },
-  perfil() { abrirGuia(); W.solo = 3; pintar(); scrollTo(0, 0); },
+  perfil() { hoja = null; abrirGuia(); W.solo = 3; pintar(); scrollTo(0, 0); },
   modo(v) { W.d.modo = v; pintar(); },
   atras() { if (W.i) W.i--; else W = null; pintar(); },
   sigue() {

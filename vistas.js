@@ -284,8 +284,21 @@ function filasTengo(t) {
     ['Imprevistos', 'Para urgencias', t.imprev, '#B0357A']
   ].filter(f => Math.round(f[2]) || f[4]);
 }
+// "Hoy puedes gastar": lo que queda para el día a día, repartido en los días que faltan de la quincena
+function hoyPuedes() {
+  const r = resumen(); if (!S.q[r.k]) return null;
+  const h = hoyF(), hoyG = suma(S.pagos.filter(p => p.f === h && DIA.includes(p.c) && quinDe(p.f) === r.k), p => p.m);
+  const dias = Math.max(1, r.fin - Math.max(r.d, r.ini) + 1), antes = r.disp + hoyG, base = antes / dias;
+  return { puedes: Math.max(0, Math.round(base - hoyG)), hoyG, disp: Math.round(r.disp), dias, fin: r.fin, base: Math.round(base), k: r.k };
+}
 function vTengo(t, filas, conSeparar = false) {
   const hoy = enFechaV(hoyF()), base = Math.max(1, suma(filas, f => Math.max(0, f[2])));
+  const p = conSeparar && t.hay ? hoyPuedes() : null, mes = p ? MESES[Number(p.k.slice(5, 7)) - 1] : '';
+  if (p) return `<div class="h" id="tengo"><span class="m">📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} puedes gastar</span>
+    <div class="num ${p.disp < 0 ? 'rojo' : ''}">${pesos(p.puedes)}</div>
+    <p class="m">${p.disp < 0 ? `⚠️ Te pasaste ${pesos(-p.disp)} del día a día de la quincena` : p.hoyG > p.base ? `Hoy ya gastaste ${pesos(p.hoyG)}: mañana tendrás un poco menos` : `Te quedan ${pesos(p.disp)} para el día a día hasta el ${p.fin} de ${mes} (${p.dias} ${p.dias === 1 ? 'día' : 'días'})`}</p>
+    <p class="m total-h">En total tienes <b>${pesos(t.total)}</b> · <button class="enlace-h" data-a="corregirSueldo">✏️ Corregir sueldo</button></p>
+    ${vBarraSeparar()}</div>`;
   return `<div class="h" id="tengo"><span class="m">${t.hay ? `📍 Hoy ${hoy.getDate()} de ${MESES[hoy.getMonth()]} tienes` : '⏳ Cuando te paguen tendrás'}</span>
     <div class="num">${pesos(t.total)}</div>
     <p class="m">${t.hay ? `Según el sueldo y los pagos que has registrado${conSeparar ? ' · <button class="enlace-h" data-a="corregirSueldo">✏️ Corregir sueldo</button>' : ''}` : 'La mitad de lo que ganas al mes'}</p>
@@ -322,20 +335,15 @@ function vHoy() {
     <button class="${hay ? '' : 'p'}" data-a="sueldo" data-v="${kS}">Registrar sueldo</button></div>`;
   const sinPerfil = S.mes && !S.perfil.foco ? `<div class="k g info" id="perfil-k"><b>✨ Personaliza Rinde</b><span>Contesta 3 preguntas rápidas y te creo las categorías de lo que más se te va.</span><button class="p" data-a="perfil">Empezar</button></div>` : '';
   return `${vTengo(t, filas, true)}
-  ${vAvisoEmpezar()}
-  ${vAvisoRespaldo()}
-  ${vCobrosHoy()}
-  ${extraHoy()}
+  ${vAvisoUno(sinPerfil, c)}
+  ${extraHoy(true)}
   ${vCubrir()}
-  ${sinPerfil}
   ${vCierre()}
   ${vSeparar()}
   ${hay ? '' : sueldo}
-  ${c && /mal|ojo/.test(c[0]) ? `<div class="k ${c[0]}" id="consejo"><b>${TONO[c[0]]} ${html(c[1])}</b><br>${html(c[2])}</div>` : ''}
   ${t.hay ? vSaldos(filas) : ''}
   ${hay ? vMover() : ''}
   <div class="k" id="viene"><h2>📅 Lo que viene</h2>${viene.map(({ x, v }) => `<div class="f it">${ico(emo(x.n, x.t === 'c' ? '💳' : '🧾'), v.dias < 0 ? 'rojo' : '')}<span style="flex:1"><b>${html(x.n)}</b><br><span class="m">${cuando(v.dias)} · ${pesos(x.m)}</span></span><button class="chico" data-a="cuenta" data-v="${html(x.id)}">Ya pagué</button></div>`).join('') || '<p class="m">No hay pagos en los próximos 20 días. 😌</p>'}</div>
-  ${vMetas()}
   ${hay ? sueldo : ''}`;
 }
 

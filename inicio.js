@@ -3,12 +3,12 @@
 
 // Pantallas. Las que tienen nombre salen en el menú de abajo.
 const VISTAS = {
-  hoy: ['🏠<br>Hoy', vHoy], calendario: ['📅<br>Calendario', vCalendario], creditos: ['💳<br>Créditos', vCreditos],
-  datos: ['📊<br>Datos', vDatos], todo: ['🌎<br>Todo', vTodo], consejos: ['', vConsejos],
+  hoy: ['🏠<br>Hoy', vHoy], calendario: ['📅<br>Calendario', vCalendario], creditos: ['💳<br>Deudas', vCreditos],
+  datos: ['📊<br>Datos', vDatos], todo: ['🎯<br>Metas', vTodo], consejos: ['', vConsejos],
   ajustes: ['', vAjustes], nueva: ['', vNueva], auto: ['', vAuto]
 };
 // Título que aparece arriba al bajar la pantalla
-const NOMBRE_VISTA = { hoy: 'Hoy', calendario: 'Calendario', creditos: 'Créditos', datos: 'Datos', consejos: 'Consejos', todo: 'Todo', ajustes: 'Ajustes', auto: 'Automatizaciones', nueva: 'Nueva categoría' };
+const NOMBRE_VISTA = { hoy: 'Hoy', calendario: 'Calendario', creditos: 'Deudas', datos: 'Datos', consejos: 'Consejos', todo: 'Metas', ajustes: 'Ajustes', auto: 'Automatizaciones', nueva: 'Nueva categoría' };
 
 // Paleta: los colores escritos en mayúscula pasan a las variables de estilos.css (cambian con el tema)
 const COLOR = {
@@ -43,10 +43,10 @@ function pintar() {
   iconizar($('nav'));
 
   // Hoja que sube desde abajo (anotar, editar o pegar respaldo)
-  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : hoja.tipo === 'empezar' ? vEmpezar() : hoja.tipo === 'consejo' ? vConsejoHoy() : vRestaurarHoja();
+  const cont = !hoja ? '' : hoja.tipo === 'registro' ? vRegistro() : hoja.tipo === 'editar' ? vEditar() : hoja.tipo === 'empezar' ? vEmpezar() : hoja.tipo === 'consejo' ? vConsejoHoy() : hoja.tipo === 'avisos' ? vAvisosHoja() : vRestaurarHoja();
   if (hoja && !cont) hoja = null;
   const h = hoja?.tipo === 'restaurar' ? pintarColor(cont) : tapar(pintarColor(cont));
-  pintarEn($('hoja'), hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="${{ empezar: 'Para empezar bien', consejo: 'Tu consejo de hoy' }[hoja.tipo] || 'Anotar'}"><div class="asa" aria-hidden="true"></div>${h}</div>` : '', false);
+  pintarEn($('hoja'), hoja ? `<div class="fondo ${hoja.anim ? 'entra' : ''}" data-a="cerrarHoja"></div><div class="panel ${hoja.anim ? 'entra' : ''}" role="dialog" aria-modal="true" aria-label="${{ empezar: 'Para empezar bien', consejo: 'Tu consejo de hoy', avisos: 'Avisos' }[hoja.tipo] || 'Anotar'}"><div class="asa" aria-hidden="true"></div>${h}</div>` : '', false);
   if (hoja) hoja.anim = false;
   document.body.classList.toggle('con-hoja', !!hoja);
 

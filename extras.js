@@ -65,14 +65,16 @@ function vLogros() {
 }
 
 // ---------- Hoy: racha y aviso del resumen del mes ----------
-function extraHoy() {
+function extraHoy(soloRacha) {
   if (!S.mes) return '';
   const r = rachas(), h = hoyF(), ant = mesAnterior(h.slice(0, 7)), dia = Number(h.slice(8));
   const resumen = dia <= 7 && S.pagos.some(p => !p.ini && p.f.startsWith(ant)) && leerPref('resumen-visto', '') !== ant
     ? `<div class="k g info"><b>📆 Ya está tu resumen de ${NOMBRE_MES[Number(ant.slice(5)) - 1].toLowerCase()}</b><span>Mira en qué se te fue la plata, cuánto ahorraste y tu mejor día.</span><button class="p" data-a="verResumen" data-v="${ant}">Ver mi resumen</button></div>` : '';
   const racha = r.anota >= 2 ? `<div class="racha-hoy"><span>🔥 <b>${r.anota} días</b> seguidos anotando</span>${r.sin >= 2 ? `<span>🧘 <b>${r.sin} días</b> sin gastos</span>` : ''}</div>` : '';
-  return racha + resumen;
+  return soloRacha ? racha : racha + resumen;
 }
+// El aviso del resumen del mes (va en los avisos de Hoy)
+function avisoResumenMes() { const x = extraHoy(false), r = extraHoy(true); return x.slice(r.length); }
 
 const mesAnterior = m => { const [a, n] = m.split('-').map(Number); return fecha(new Date(a, n - 2, 1)).slice(0, 7); };
 
@@ -110,7 +112,7 @@ function vRestaurarHoja() {
 let ultimoDesliz = 0;
 Object.assign(ACC, {
   abrirHoja(v) {
-    if (v === 'restaurar' || v === 'empezar') hoja = { tipo: v, anim: true };
+    if (v === 'restaurar' || v === 'empezar' || v === 'avisos') hoja = { tipo: v, anim: true };
     else { if (vista === 'nueva') return; hoja = { tipo: 'registro', anim: true }; }
     pintar();
     setTimeout(() => { if (hoja?.tipo === 'registro') $(R.tipo === 'gasto' ? 'pago' : 'ing')?.focus({ preventScroll: true }); }, 280);
