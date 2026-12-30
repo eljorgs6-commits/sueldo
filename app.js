@@ -86,7 +86,7 @@ function recibir(k, s, previo = 0) {
   vista = 'hoy';
   if (S.q[k]?.s === s) { pintar(); return toast('Ese sueldo ya estaba registrado'); }
   const viejo = S.q[k];
-  S.q[k] = { s, ok: false, plan: planear(s, k), ...(viejo?.mas ? { mas: viejo.mas } : {}) };
+  S.q[k] = { s, ok: false, plan: planear(s, k), ...(viejo?.mas ? { mas: viejo.mas } : {}), ...(k > quin(hoyF()) && k === quinPago() ? { desde: viejo?.desde || hoyF() } : viejo?.desde ? { desde: viejo.desde } : {}) };
   extras(S.q[k], k);
   if (previo) S.pagos.push({ id: uid(), n: 'Gastos anteriores', m: previo, c: 'otros', f: k.slice(0, 8) + (k.endsWith('1') ? '01' : '16'), ini: true });
   listo(); scrollTo(0, 0);
@@ -286,7 +286,9 @@ Object.assign(ACC, {
     pintar(); scrollTo(0, 0);
   },
   puedo, pasar, cerrar, ingreso, transferir, dictar,
-  gplazo(v) { $('gf').value = sumar(hoyF(), Number(v)); marcarTiles('gplazo', v); $('gprev').innerHTML = previaGuia(); },
+  gplazo(v) { $('gf').value = sumarMeses(hoyF(), Number(v)); marcarTiles('gplazo', v); $('gc_b').hidden = true; $('gprev').innerHTML = previaGuia(); },
+  gnose() { if (!num($('gm').value)) { toast('Primero escribe cuánto necesitas'); return $('gm').focus(); } $('gc_b').hidden = false; marcarTiles('gplazo', ''); $('gc').focus(); },
+  gsug(v) { $('gc').value = miles(Number(v)); $('gc').dispatchEvent(new Event('input', { bubbles: true })); marcarTiles('gsug', v); },
   gop(v) {
     const [c, , , , tipo] = PASOS[W.i];
     if (tipo === 'una') W.d[c] = v;
@@ -313,7 +315,9 @@ Object.assign(ACC, {
     act.forEach(m => { const v = Math.min(libre, m.total - tieneMeta(m)); m.ap += v; libre -= v; });
     abonando = null; recalcular(true); listo(); toast(antes - libre ? `⚡ Repartí ${pesos(antes - libre)} entre tus metas` : 'Tus metas ya están completas');
   },
-  mplazo(v) { $('mt_f').value = Number(v) ? sumar(hoyF(), Number(v)) : ''; marcarTiles('mplazo', v); },
+  mplazo(v) { $('mt_f').value = Number(v) ? sumarMeses(hoyF(), Number(v)) : ''; marcarTiles('mplazo', v); if ($('mt_c_b')) $('mt_c_b').hidden = true; $('mt_prev').innerHTML = previaMeta(metaEdit ? S.metas.find(m => m.id === metaEdit) : null); },
+  mnose() { const b = $('mt_c_b'); if (!b) return toast('Para un apartado pon la fecha en que hay que pagarlo'); b.hidden = false; marcarTiles('mplazo', ''); $('mt_c').focus(); },
+  msug(v) { $('mt_c').value = miles(Number(v)); $('mt_c').dispatchEvent(new Event('input', { bubbles: true })); marcarTiles('msug', v); },
   mtipo(v) { const e = metaEdit && S.metas.find(x => x.id === metaEdit); if (e) e.pago = v === 'pago'; else MT.pago = v === 'pago'; pintar(); $('dMeta')?.scrollIntoView({ block: 'start' }); },
   guardarMeta() {
     const n = $('mt_n').value.trim(), total = num($('mt_v').value), f = $('mt_f').value, ya = num($('mt_ya').value);

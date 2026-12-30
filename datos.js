@@ -82,6 +82,7 @@ function limpiar(d) {
     if (x.mov) y.mov = { comida: Number(x.mov.comida) || 0, pasajes: Number(x.mov.pasajes) || 0 };
     if (x.mas) y.mas = { ahorro: N(x.mas.ahorro), gustos: N(x.mas.gustos) };
     if (x.fin) y.fin = true;
+    if (DIAF.test(x.desde)) y.desde = x.desde;
   }
   r.pagos = d.pagos.filter(p => DIAF.test(p.f)).map(p => ({ id: T(p.id), n: T(p.n), m: N(p.m), c: cat(p.c), f: p.f,
     ...(p.cu ? { cu: T(p.cu), mes: T(p.mes) } : {}), ...(p.ini ? { ini: true } : {}), ...(METODOS[p.mp] ? { mp: p.mp } : {}), ...(p.pr ? { pr: T(p.pr) } : {}) }));
@@ -122,7 +123,15 @@ function guardar() {
 const fecha = d => `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
 const hoyF = () => HOY || fecha(new Date());
 const quin = f => f.slice(0, 8) + (Number(f.slice(8)) <= 15 ? 1 : 2);
-const actual = () => quin(hoyF());
+// El sueldo del 30 (o del 15) es para la quincena que empieza: se cuenta desde el día en que lo registras ("desde").
+// quinDe(f): a qué quincena pertenece un día f, teniendo en cuenta ese sueldo adelantado.
+function quinDe(f) {
+  const k = quin(f), d = enFecha(f); d.setDate(d.getDate() + 4); const k4 = quin(fecha(d));
+  return k4 !== k && S.q?.[k4]?.desde && S.q[k4].desde <= f ? k4 : k;
+}
+const actual = () => quinDe(hoyF());
+// A qué quincena va el sueldo que te llega hoy (en los últimos 4 días de una quincena, a la que viene)
+const quinPago = () => { const d = enFecha(hoyF()); d.setDate(d.getDate() + 4); return quin(fecha(d)); };
 function mover(k, n) {
   const [a, m, q] = k.split('-').map(Number), t = a * 24 + (m - 1) * 2 + q - 1 + n;
   return `${Math.floor(t / 24)}-${dd(Math.floor(t % 24 / 2) + 1)}-${t % 2 + 1}`;
@@ -155,11 +164,11 @@ function recalcular(conservar = false) {
   const k = actual();
   [k, mover(k, 1)].forEach(j => { const x = S.q[j]; if (!x) return; x.plan = planear(x.s, j); if (!conservar) delete x.mov; extras(x, j); });
 }
-const gasto = (k, cats) => suma(S.pagos.filter(p => cats.includes(p.c) && quin(p.f) === k), p => p.m);
+const gasto = (k, cats) => suma(S.pagos.filter(p => cats.includes(p.c) && quinDe(p.f) === k), p => p.m);
 
 function resumen() {
-  const k = actual(), x = quincena(k), h = hoyF(), d = Number(h.slice(8)), q1 = k.endsWith('1');
-  const ini = q1 ? 1 : 16, fin = q1 ? 15 : ultimo(h.slice(0, 7)), g = gasto(k, DIA);
+  const k = actual(), x = quincena(k), h = hoyF(), q1 = k.endsWith('1'), adelante = k !== quin(h);
+  const ini = q1 ? 1 : 16, fin = q1 ? 15 : ultimo(k.slice(0, 7)), d = adelante ? ini - 1 : Number(h.slice(8)), g = gasto(k, DIA);
   return { k, x, ini, fin, d, g, disp: x.plan.dia - g,
     uso: x.plan.dia ? g / x.plan.dia * 100 : g ? 999 : 0,
     avance: (d - ini + 1) / (fin - ini + 1) * 100 };
@@ -210,8 +219,34 @@ const metasActivas = () => S.metas.filter(m => !m.hecha);
 const sepMeta = (m, antesDe) => suma(Object.entries(S.q).filter(([k, x]) => (!antesDe || k < antesDe) && (!m.desde || k >= m.desde) && x.plan.metas?.[m.id] && separado(x)['meta_' + m.id]), ([, x]) => x.plan.metas[m.id]);
 // Lo que llevas: lo que tenías por fuera + lo abonado de tu ahorro + lo separado cada quincena
 const tieneMeta = m => m.ya + m.ap + sepMeta(m);
-// Cada cuánto apartas: q = cada quincena, m1 = 1ra quincena del mes, m2 = 2da, mm = mes de por medio (1ra quincena)
-const RITMOS = { q: 'Cada quincena', m1: 'Una vez al mes (1ra quincena)', m2: 'Una vez al mes (2da quincena)', mm: 'Mes de por medio' };
+// Cada cuánto apartas: q = cada quincena, m1 / m2 = una vez al mes (de uno de los dos pagos), mm = cada dos meses.
+// Se nombran por el día de pago, porque el sueldo del 30 es para la quincena del 1 al 15 (m1) y el del 15 para la del 16 al 30 (m2).
+function diaDePago(suf) {
+  const l = typeof diasPago === 'function' ? diasPago() : [15, 30];
+  return l.find(d => { const f = new Date(2027, 0, Math.min(d, 31) + 4); return quin(fecha(f)).endsWith(suf); }) ?? (suf === '1' ? l[1] : l[0]);
+}
+const ritmos = () => ({ q: 'Cada quincena (de cada pago)', m1: `Una vez al mes, del pago del ${diaDePago('1')}`, m2: `Una vez al mes, del pago del ${diaDePago('2')}`, mm: `Cada dos meses, del pago del ${diaDePago('1')}` });
+const ritmoCorto = r => ({ q: 'cada quincena', m1: `cada mes (del pago del ${diaDePago('1')})`, m2: `cada mes (del pago del ${diaDePago('2')})`, mm: `cada dos meses (del pago del ${diaDePago('1')})` }[r || 'q']);
+// "No sé la fecha": si apartas `cuota` en cada turno, ¿cuándo completas `falta`? Devuelve [fecha, veces]
+function fechaPorCuota(falta, cuota, ritmo = 'q') {
+  if (!falta || !cuota) return null;
+  const m = { ritmo, ini: actual() }; let k = actual(), n = 0, veces = Math.ceil(falta / cuota);
+  for (let i = 0; i < 600; i++, k = mover(k, 1)) if (tocaRitmo(m, k) && ++n >= veces) break;
+  return [k.endsWith('1') ? k.slice(0, 8) + '15' : k.slice(0, 8) + String(ultimo(k.slice(0, 7))).padStart(2, '0'), veces];
+}
+const sumarMeses = (f, n) => { const d = enFecha(f), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return fecha(d); };
+// Plazos para elegir (en meses) y sugerencias de cuánto apartar
+const MESES_PLAZO = [[1, '1 mes'], [2, '2 meses'], [3, '3 meses'], [4, '4 meses'], [6, '6 meses'], [9, '9 meses'], [12, '1 año'], [18, '1 año y medio'], [24, '2 años'], [36, '3 años']];
+const sugerirCuotas = q => [...new Set([0.05, 0.1, 0.15, 0.2].map(p => Math.max(10000, Math.round(q * p / 10000) * 10000)))];
+// La fecha del pago que alimenta la quincena k (ej. la del 1 al 15 de febrero sale del pago del 30 de enero)
+function pagoDeQ(k) {
+  const y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)) - 1;
+  for (const off of [-1, 0]) for (const d of (typeof diasPago === 'function' ? diasPago() : [15, 30])) {
+    const ult = new Date(y, m + off + 1, 0).getDate(), f = new Date(y, m + off, Math.min(d, ult)), g = new Date(f); g.setDate(g.getDate() + 4);
+    if (quin(fecha(g)) === k) return fecha(f);
+  }
+  return k.slice(0, 8) + (k.endsWith('1') ? '01' : '16');
+}
 const mesesEntre = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
 function tocaRitmo(m, k) {
   const r = m.ritmo || 'q', q = k.slice(-1);

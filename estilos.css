@@ -502,3 +502,6 @@ img.emoji-r{width:1.2em;height:1.2em;vertical-align:-.24em;margin:0 .03em;displa
 .prest .acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .compartir{margin:6px 0}
 #cobros .f{gap:6px;margin-top:6px;flex-wrap:wrap}
+/* Plazos: fila que se desliza y "No sé, calcúlalo" */
+.chips .nose{background:var(--n);color:#fff}
+.caja.cuota{margin:6px 0;gap:6px}
